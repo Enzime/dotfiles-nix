@@ -29,6 +29,7 @@ in
           android
           bluetooth
           deluge
+          gaming
           nextcloud
           personal
           printers
