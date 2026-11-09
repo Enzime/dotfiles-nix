@@ -30,6 +30,7 @@ in
           bluetooth
           deluge
           gaming
+          minecraft-server
           nextcloud
           personal
           printers
