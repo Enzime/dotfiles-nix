@@ -41,18 +41,6 @@
     Option "VariableRefresh" "true"
   '';
 
-  # LWJGL 2 doesn't support modelines with text after WxH
-  services.xserver.xrandrHeads = [
-    {
-      output = "DisplayPort-0";
-      primary = true;
-      monitorConfig = ''
-        ModeLine "3440x1441"  1086.75  3440 3744 4128 4816  1440 1443 1453 1568 -hsync +vsync
-        Option "PreferredMode" "3440x1441"
-      '';
-    }
-  ];
-
   services.udev.extraHwdb = ''
     evdev:name:USB-HID Keyboard:dmi:*
       KEYBOARD_KEY_70039=esc

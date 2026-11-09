@@ -1,7 +1,13 @@
 {
   wayland.windowManager.sway.config.output = {
+    DP-3 = {
+      mode = "2560x1440@165.080Hz";
+      position = "0 0";
+      adaptive_sync = "on";
+    };
     DP-1 = {
-      mode = "3440x1440@144Hz";
+      mode = "2560x1440@165.080Hz";
+      position = "2560 0";
       adaptive_sync = "on";
     };
   };
