@@ -16,6 +16,8 @@
 
       programs.lutris.enable = !pkgs.stdenv.hostPlatform.isDarwin;
       programs.prismlauncher.enable = true;
+      # Auto-detect Java paths every launch
+      programs.prismlauncher.settings.AutomaticJavaSwitch = true;
 
       preservation = {
         directories = [
