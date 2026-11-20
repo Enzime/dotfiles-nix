@@ -3,20 +3,20 @@ self: super: {
     patches = (old.patches or [ ]) ++ [
       (super.fetchpatch {
         name = "add-tmux-session-manager-keybinding.patch";
-        url = "https://github.com/Enzime/zellij/commit/7f4d1e773cb26ab1b0e3800f9d7f90245adbe596.patch";
-        hash = "sha256-JCbcwXTd6SXmSuZtf7m+3NdVhJoOxUM6JS2xozGkSpg=";
+        url = "https://github.com/Enzime/zellij/commit/54a8d78a13c18b8fb5300255beb3acc298925ea4.patch";
+        hash = "sha256-LdINt4oNAY36M7uj27Orc2H3+sbOy+Gxuwf89iad7Fk=";
         excludes = [ "**/*.snap" ];
       })
       (super.fetchpatch {
         name = "fix-tmux-ctrl-b-o-not-returning-to-normal-mode.patch";
-        url = "https://github.com/Enzime/zellij/commit/a9bea4570f728f08dff631067ab11445d777be6a.patch";
-        hash = "sha256-0Iyc+l1GhyDxjei3RQdC2MPepMnEjD3mVYbxPfoYk38=";
+        url = "https://github.com/Enzime/zellij/commit/85c9d42d6468ce5bdbc19b99d5fcf555249ac563.patch";
+        hash = "sha256-NMjApNk1l3R2a3D5S+oIZLh0ZB00P8KElkwjolRLjyA=";
         excludes = [ "**/*.snap" ];
       })
       (super.fetchpatch {
         name = "fix-tmux-ctrl-b-space-not-returning-to-normal-mode.patch";
-        url = "https://github.com/Enzime/zellij/commit/307aa4dff818e4c5808384e6e60250368e00f253.patch";
-        hash = "sha256-MjrUI//hq49wcyyuJ5CtUiMqaLGKhlBTz/rXw2qUAMA=";
+        url = "https://github.com/Enzime/zellij/commit/e44d385f4b3c580eafc2357d1ce948c862b171ba.patch";
+        hash = "sha256-SbAfvZfCoiK/ab53EC5WvHtA5ppQGRHBUGX9aymyH/k=";
         excludes = [ "**/*.snap" ];
       })
     ];
