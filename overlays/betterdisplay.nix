@@ -1,4 +1,5 @@
 self: super: {
+  # REMOVEME when hyperion is running macOS 26+
   betterdisplay = super.betterdisplay.overrideAttrs {
     version = "4.3.7";
 

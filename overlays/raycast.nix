@@ -1,4 +1,5 @@
 self: super: {
+  # REMOVEME when hyperion is running macOS 26+
   raycast = super.raycast.overrideAttrs {
     version = "1.104.25";
 
