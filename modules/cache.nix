@@ -4,7 +4,7 @@ let
     {
       nix.settings.substituters = [
         "https://enzime.cachix.org"
-        "https://cache.clan.lol"
+        "https://cache.clan.lol?priority=42"
       ];
       nix.settings.trusted-public-keys = builtins.attrValues (
         {
