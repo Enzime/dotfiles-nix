@@ -90,6 +90,12 @@ in
                 "genro:"
               ];
             };
+            "https://gitlab.com/" = {
+              insteadOf = [
+                "gl:"
+                "glro:"
+              ];
+            };
 
             "ssh://git@github.com/" = {
               insteadOf = "ghp:";
@@ -111,6 +117,10 @@ in
               insteadOf = "genp:";
               pushInsteadOf = "gen:";
             };
+            "ssh://git@gitlab.com/" = {
+              insteadOf = "glp:";
+              pushInsteadOf = "gl:";
+            };
 
             "___PUSH_DISABLED___" = {
               pushInsteadOf = [
@@ -119,6 +129,7 @@ in
                 "clanro:"
                 "gitearo:"
                 "genro:"
+                "glro:"
               ];
             };
           };
