@@ -257,16 +257,15 @@
         ]
       },
       "locked": {
-        "lastModified": 1795174057,
+        "lastModified": 1795195989,
         "narHash": "sha256-1bAPylDtykRA7c2+5kKqfWwgDTyzHYWStFmlgBUV3tE=",
         "owner": "boinkor-net",
         "repo": "hoopsnake",
-        "rev": "a9f1e2a00c156bfe3d481b4a8a661217bff22757",
+        "rev": "b31084218a27ceb8da417edd4438b0743e80fbbc",
         "type": "github"
       },
       "original": {
         "owner": "boinkor-net",
-        "ref": "pull/135/merge",
         "repo": "hoopsnake",
         "type": "github"
       }
