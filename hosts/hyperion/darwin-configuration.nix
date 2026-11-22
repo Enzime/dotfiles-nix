@@ -23,42 +23,5 @@
     "${config.users.users.${user}.home}/Applications/Home Manager Apps/Spotify.app"
   ];
 
-  nix.distributedBuilds = true;
-
-  # Use ssh-ng for trustless remote building of input-addressed derivations
-  # i.e. not requiring remote user to be a trusted-user
-  nix.buildMachines = [
-    {
-      protocol = "ssh-ng";
-      hostName = "clan.lol";
-      sshUser = "builder";
-      sshKey = config.clan.core.vars.generators.nix-remote-build.files.key.path;
-      system = "x86_64-linux";
-      supportedFeatures = [
-        "kvm"
-        "benchmark"
-        "big-parallel"
-        "nixos-test"
-        "uid-range"
-      ];
-      maxJobs = 96;
-    }
-    {
-      protocol = "ssh-ng";
-      hostName = "build01.clan.lol";
-      sshUser = "builder";
-      sshKey = config.clan.core.vars.generators.nix-remote-build.files.key.path;
-      system = "aarch64-linux";
-      supportedFeatures = [
-        "kvm"
-        "benchmark"
-        "big-parallel"
-        "nixos-test"
-        "uid-range"
-      ];
-      maxJobs = 96;
-    }
-  ];
-
   system.stateVersion = 6;
 }
