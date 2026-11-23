@@ -8,7 +8,7 @@
     in
     {
       services.nextcloud.enable = true;
-      services.nextcloud.package = pkgs.nextcloud33;
+      services.nextcloud.package = pkgs.nextcloud35;
       services.nextcloud.hostName = hostname;
       services.nextcloud.settings.trusted_domains = [ "reflector.enzim.ee" ];
       services.nextcloud.https = true;
