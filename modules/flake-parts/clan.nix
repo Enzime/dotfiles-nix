@@ -1,5 +1,22 @@
 { self, inputs, ... }:
 {
+  perSystem =
+    { inputs', pkgs, ... }:
+    {
+      packages.clan-cli = inputs'.clan-core.packages.clan-cli.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [
+          (pkgs.fetchpatch {
+            name = "keep-flake-revision-in-machines-update.patch";
+            url = "https://git.clan.lol/clan/clan-core/commit/32c758372049cc666bcf2ba0b477679bc0f05763.patch";
+            # clan-cli's `src` is clan-core's `pkgs/clan-cli` without the tests
+            relative = "pkgs/clan-cli";
+            excludes = [ "*_test.py" ];
+            hash = "sha256-HjI086paqMc64LYOqOB5AwqyrVsu92GULDeR4doniEE=";
+          })
+        ];
+      });
+    };
+
   clan = {
     meta.name = "Enzime";
 

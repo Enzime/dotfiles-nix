@@ -10,8 +10,7 @@
       devShells.default = pkgs.mkShell {
         buildInputs = builtins.attrValues {
           inherit (inputs'.home-manager.packages) home-manager;
-          inherit (inputs'.clan-core.packages) clan-cli;
-          inherit (self'.packages) tf tg;
+          inherit (self'.packages) clan-cli tf tg;
         };
 
         shellHook = ''

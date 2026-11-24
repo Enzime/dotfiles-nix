@@ -35,7 +35,7 @@ let
         })
         ++ [
           inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.default
-          inputs.clan-core.packages.${pkgs.stdenv.hostPlatform.system}.default
+          inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.clan-cli
         ];
 
       users.users.root = {
