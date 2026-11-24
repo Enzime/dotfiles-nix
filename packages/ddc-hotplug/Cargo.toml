@@ -1,0 +1,9 @@
+[package]
+name = "ddc-hotplug"
+version = "0.1.0"
+edition = "2024"
+description = "Unplug monitors showing another input"
+publish = false
+
+[dependencies]
+libc = "0.2"

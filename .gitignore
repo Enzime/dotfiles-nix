@@ -8,3 +8,4 @@ terragrunt.hcl.json
 *.qcow2
 *.fd
 .terragrunt*
+/packages/*/target

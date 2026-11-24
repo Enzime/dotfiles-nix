@@ -28,6 +28,7 @@ in
         inherit (modules)
           android
           bluetooth
+          ddc-hotplug
           deluge
           gaming
           minecraft-server

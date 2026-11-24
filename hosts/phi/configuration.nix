@@ -41,6 +41,12 @@
     Option "VariableRefresh" "true"
   '';
 
+  # Both Dell S2721DGFs show phi on DisplayPort-1 (0x0f)
+  services.ddc-hotplug.connectors = {
+    card1-DP-1.input = 15;
+    card1-DP-3.input = 15;
+  };
+
   services.udev.extraHwdb = ''
     evdev:name:USB-HID Keyboard:dmi:*
       KEYBOARD_KEY_70039=esc
