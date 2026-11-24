@@ -16,6 +16,7 @@ in
           display-follow
           gaming
           laptop
+          lan-mouse
           personal
           ;
       };
@@ -32,6 +33,7 @@ in
           ddc-hotplug
           deluge
           gaming
+          lan-mouse
           minecraft-server
           nextcloud
           personal
