@@ -84,6 +84,7 @@
             gh
             gramps
             nixpkgs-review
+            tea
             ;
 
           inherit (inputs.nixpkgs-anki.legacyPackages.${hostPlatform.system}) anki;
