@@ -14,7 +14,11 @@
 
   wayland.windowManager.sway.config.workspaceOutputAssign = [
     {
-      workspace = "1";
+      workspace = "101";
+      output = "DP-3";
+    }
+    {
+      workspace = "201";
       output = "DP-1";
     }
   ];

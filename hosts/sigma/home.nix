@@ -7,7 +7,7 @@
 
   wayland.windowManager.sway.config.workspaceOutputAssign = [
     {
-      workspace = "1";
+      workspace = "101";
       output = "eDP-1";
     }
   ];

@@ -70,6 +70,10 @@
   inputs.claude-code-sandbox.inputs.nixpkgs.follows = "nixpkgs";
   inputs.claude-code-sandbox.inputs.flake-utils.follows = "flake-utils";
 
+  inputs.i3-ws.url = "github:Enzime/i3-ws";
+  inputs.i3-ws.inputs.flake-parts.follows = "flake-parts";
+  inputs.i3-ws.inputs.nixpkgs.follows = "nixpkgs";
+
   # REMOVEME when qt6.qtwebengine builds in Nixpkgs
   # https://github.com/NixOS/nixpkgs/pull/515997
   inputs.nixpkgs-anki.url = "github:NixOS/nixpkgs/nixpkgs-25.11-darwin";

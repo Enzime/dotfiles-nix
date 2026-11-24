@@ -41,7 +41,7 @@
 
                   wayland.windowManager.sway.config.workspaceOutputAssign = lib.mkVMOverride [
                     {
-                      workspace = "1";
+                      workspace = "101";
                       output = "Virtual-1";
                     }
                   ];

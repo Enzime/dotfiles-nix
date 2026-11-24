@@ -270,6 +270,29 @@
         "type": "github"
       }
     },
+    "i3-ws": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795491437,
+        "narHash": "sha256-V6u1fMi8R6c1DOnm52lGeK3ojnEVZggDp7GhhpLwqAA=",
+        "owner": "Enzime",
+        "repo": "i3-ws",
+        "rev": "bda8dbf845bad7d2bfe30cce6b8d349c7545d32b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Enzime",
+        "repo": "i3-ws",
+        "type": "github"
+      }
+    },
     "import-tree": {
       "locked": {
         "lastModified": 1788467110,
@@ -519,6 +542,7 @@
         "flake-utils-plus": "flake-utils-plus",
         "home-manager": "home-manager",
         "hoopsnake": "hoopsnake",
+        "i3-ws": "i3-ws",
         "llm-agents": "llm-agents",
         "nix-darwin": "nix-darwin",
         "nix-index-database": "nix-index-database",
