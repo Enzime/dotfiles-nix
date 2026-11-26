@@ -10,7 +10,7 @@
     {
       home.packages = builtins.attrValues (
         lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-          inherit (pkgs) steam-bin;
+          inherit (pkgs) highball steam-bin;
         }
       );
 
