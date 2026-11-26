@@ -1,0 +1,133 @@
+Let tools/make_app.py build the app inside the Nix store:
+- the launcher runs the Python that ran make_app.py (Nix's), never
+  /usr/bin/python3, which would ask to install the Xcode command line tools;
+- it finds the game folder at launch (P2_GAME_DIR, else the path in
+  ~/Library/Application Support/<app>/game-dir, else Steam's folder) and keeps
+  the saves next to it, instead of build-time paths written into it;
+- the language is chosen from that game folder too;
+- copying falls back to shutil when /bin/cp isn't there (the build sandbox).
+The tests follow.
+
+--- a/tests/test_make_app.py
++++ b/tests/test_make_app.py
+@@ -91,7 +91,8 @@
+     def test_app_bundles_the_gameinfo_refresh_for_launch(self):
+         app = self.run_main()
+         launcher = (app / 'Contents/MacOS/launcher').read_text()
+-        self.assertIn('/usr/bin/python3 "$PUZZLEMAKER" "$GAME_DIR"', launcher)
++        self.assertIn(f'{sys.executable} "$PUZZLEMAKER" "$GAME_DIR" "$USER_DIR"', launcher)
++        self.assertNotIn('/usr/bin/python3', launcher)
+         source = Path(self.config['game_root']) / 'portal2/gameinfo.txt'
+         source.parent.mkdir(parents=True)
+         source.write_text('FileSystem {\n SearchPaths\n {\n  Game update\n }\n}\n')
+@@ -137,7 +138,8 @@
+         launcher = (app / 'Contents/MacOS/launcher').read_text()
+         self.assertIn('--images "$(dirname "$HERE")/Resources/prep"', launcher)
+         self.assertNotIn(str(self.root / 'build/game/prep'), launcher)
+-        self.assertIn(str(self.support / 'userdata'), launcher)
++        self.assertIn('USER_DIR="$SUPPORT/userdata"', launcher)
++        self.assertNotIn(self.config['game_root'], launcher)
+         self.assertEqual(subprocess.run(['bash', '-n', str(app / 'Contents/MacOS/launcher')]).returncode, 0)
+ 
+     def test_old_saves_copied_once_not_moved(self):
+@@ -155,7 +157,7 @@
+         (self.old / 'portal2').mkdir(parents=True)
+         self.config['user_dir'] = str(self.tmp / 'mine')
+         launcher = (self.run_main() / 'Contents/MacOS/launcher').read_text()
+-        self.assertIn(str(self.tmp / 'mine'), launcher)
++        self.assertIn('USER_DIR="$SUPPORT/userdata"', launcher)   # found at launch (Nix)
+         self.assertFalse(self.support.exists())
+ 
+     def test_d3d9metal_bundled_only_when_configured(self):
+@@ -208,7 +210,7 @@
+         self.assertIn('export SteamAppId=220 SteamGameId=220', launcher)
+         self.assertNotIn('P2_RENDERER', launcher)   # same default as Portal 2: Metal when bundled
+         self.assertIn('-game hl2_complete -novid', launcher)
+-        self.assertIn(str(support_root / 'Half-Life 2 Natif/userdata'), launcher)
++        self.assertIn('SUPPORT="$HOME/Library/Application Support/Half-Life 2 Natif"', launcher)
+         self.assertNotIn('Portal 2 Natif', launcher)
+         self.assertFalse(self.support.exists())
+         self.assertEqual(subprocess.run(['bash', '-n', str(app / 'Contents/MacOS/launcher')]).returncode, 0)
+@@ -243,7 +245,7 @@
+         self.assertEqual((portal2 / 'Contents/Resources/prep/engine.so').read_bytes(), b'\x7fELF')
+         launcher = (hl2 / 'Contents/MacOS/launcher').read_text()
+         self.assertIn('exec "$HERE/hl2-native"', launcher)
+-        self.assertIn(str(self.hl2_game), launcher)
++        self.assertIn('/Library/Application Support/Steam/steamapps/common/Half-Life 2}', launcher)
+         self.assertIn('export SteamAppId=220', launcher)
+         self.assertNotIn(self.config['game_root'], launcher)
+         self.assertIn('exec "$HERE/portal2-native"', (portal2 / 'Contents/MacOS/launcher').read_text())
+--- a/tools/make_app.py
++++ b/tools/make_app.py
+@@ -50,17 +50,25 @@
+ end run
+ APPLESCRIPT
+ }}
+-GAME_DIR={game_dir}   # quoted by shlex: never re-parsed by the shell
++# Nix: the app is built in the Nix store, so the game folder and the saves are
++# found at launch instead of being written in: the game folder is P2_GAME_DIR,
++# else the path in ~/Library/Application Support/{name}/game-dir, else
++# where Steam installs it; the saves are in that support folder's userdata.
++SUPPORT="$HOME/Library/Application Support/{name}"
++GAME_DIR="${{P2_GAME_DIR:-}}"
++[ -n "$GAME_DIR" ] || [ ! -f "$SUPPORT/game-dir" ] || GAME_DIR="$(cat "$SUPPORT/game-dir")"
++GAME_DIR="${{GAME_DIR:-$HOME/Library/Application Support/Steam/steamapps/common/{title}}}"
++USER_DIR="$SUPPORT/userdata"
+ if [ ! -x "$HERE/{executable}" ]; then alert "Exécutable introuvable dans l'app. Relancer tools/make_app.py."; exit 1; fi
+-if [ ! -d "$GAME_DIR" ]; then alert "Données du jeu introuvables (disque externe débranché ?) : $GAME_DIR"; exit 1; fi
+-mkdir -p "$(dirname "$LOG")" {user_dir}
++if [ ! -d "$GAME_DIR" ]; then alert "Game folder not found: $GAME_DIR. Write its path into $SUPPORT/game-dir (or set P2_GAME_DIR)."; exit 1; fi
++mkdir -p "$(dirname "$LOG")" "$USER_DIR"
+ : >"$LOG"
+ PUZZLEMAKER="$HERE/../Resources/puzzlemaker.py"
+ if [ -f "$PUZZLEMAKER" ]; then
+-    /usr/bin/python3 "$PUZZLEMAKER" "$GAME_DIR" {user_dir} >>"$LOG" 2>&1
++    {python} "$PUZZLEMAKER" "$GAME_DIR" "$USER_DIR" >>"$LOG" 2>&1
+ fi
+ # Check the effective game data (including user overrides) before starting Steam.
+-if ! "$HERE/{executable}" --check-game-data --game-dir {game_dir} --linux-root {linux_root} --user-dir {user_dir} >>"$LOG" 2>&1; then
++if ! "$HERE/{executable}" --check-game-data --game-dir "$GAME_DIR" --linux-root {linux_root} --user-dir "$USER_DIR" >>"$LOG" 2>&1; then
+     alert "$(cat "$LOG")"
+     exit 1
+ fi
+@@ -78,9 +86,12 @@
+ [ -d "$HERE/../Resources/fonts" ] && export FONTCONFIG_PATH="$HERE/../Resources/fonts"
+ # Langue : P2_LANGUAGE, "language" de config/local.json, Steam, système (tools/language.py).
+ # Un -language passé au lanceur l'emporte ; en cas d'échec, le jeu reste en anglais.
+-LANGUAGE_ARGS=$(/usr/bin/python3 "$HERE/../Resources/language.py" --config "$HERE/../Resources/local.json" -- {game_args} "$@" 2>/dev/null)
+-exec "$HERE/{executable}" --images "$(dirname "$HERE")/Resources/prep" --game-dir {game_dir} --linux-root {linux_root} \\
+-    --user-dir {user_dir} -- {game_args} $LANGUAGE_ARGS "$@" >>"$LOG" 2>&1
++# Nix: with the game folder found at launch, not the one in the config snapshot.
++LANGUAGE_ARGS=$({python} -c 'import json, sys; sys.path.insert(0, sys.argv[1]); import language
++config = json.load(open(sys.argv[2])); config["game_root"] = sys.argv[3]
++print(*language.language_args(config, sys.argv[4:]))' "$HERE/../Resources" "$HERE/../Resources/local.json" "$GAME_DIR" {game_args} "$@" 2>/dev/null)
++exec "$HERE/{executable}" --images "$(dirname "$HERE")/Resources/prep" --game-dir "$GAME_DIR" --linux-root {linux_root} \\
++    --user-dir "$USER_DIR" -- {game_args} $LANGUAGE_ARGS "$@" >>"$LOG" 2>&1
+ '''
+ 
+ 
+@@ -247,7 +258,11 @@
+ def copy_tree(source, dest):
+     """Copy source to dest; APFS clones (cp -c, no extra disk space) when possible."""
+     if dest.exists(): shutil.rmtree(dest)
+-    if subprocess.run(['/bin/cp', '-cR', str(source), str(dest)], capture_output=True).returncode:
++    try:
++        cloned = subprocess.run(['/bin/cp', '-cR', str(source), str(dest)], capture_output=True).returncode == 0
++    except OSError:   # no /bin/cp, as in the Nix sandbox
++        cloned = False
++    if not cloned:
+         if dest.exists(): shutil.rmtree(dest)
+         shutil.copytree(source, dest)
+ 
+@@ -284,6 +299,11 @@
+     launcher.write_text(LAUNCHER.format(
+         name=game['app_name'], log_name=game['log_name'], appid=int(game['steam_appid']), executable=game['executable'],
+         game_args=shlex.join(game_args or default_args(game)),
++        # The Python running this (Nix's): without the Xcode command line
++        # tools, /usr/bin/python3 asks to install them at every launch.
++        python=shlex.quote(sys.executable),
++        # Steam's install folder: the game's title ("Portal 2 Natif" -> "Portal 2")
++        title=game['app_name'].removesuffix(' Natif'),
+         **{key: shlex.quote(str(value)) for key, value in paths.items()}))
+     launcher.chmod(launcher.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+     bundle_libraries(app, binary, localconfig.host_prefix(config), executable=game['executable'])
