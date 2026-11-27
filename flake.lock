@@ -553,7 +553,10 @@
         "preservation": "preservation",
         "systems": "systems",
         "terranix": "terranix",
-        "treefmt-nix": "treefmt-nix"
+        "treefmt-nix": "treefmt-nix",
+        "zephyr": "zephyr",
+        "zmk": "zmk",
+        "zmk-nix": "zmk-nix"
       }
     },
     "sops-nix": {
@@ -637,6 +640,59 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "zephyr": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1786684738,
+        "narHash": "sha256-c9gPM6K/RYZzsS1aIIjrgQNMlEFy10DjCYKzvVbkTmg=",
+        "owner": "zmkfirmware",
+        "repo": "zephyr",
+        "rev": "10ba6d0cb38bc3d258775d27982f707599320085",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zmkfirmware",
+        "ref": "v4.1.0+zmk-fixes",
+        "repo": "zephyr",
+        "type": "github"
+      }
+    },
+    "zmk": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794700469,
+        "narHash": "sha256-1TRtjif33NwRyIO68ZJj4KbmkPGmlC+Y4qhiH+ERgTk=",
+        "owner": "zmkfirmware",
+        "repo": "zmk",
+        "rev": "4de313367288aad5aeaa1243890e40dc813f7008",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zmkfirmware",
+        "repo": "zmk",
+        "type": "github"
+      }
+    },
+    "zmk-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795308156,
+        "narHash": "sha256-rYQAUgmT/6gv76qtoLCcIFho3XkRr7RNBQcg3iYGkqY=",
+        "owner": "lilyinstarlight",
+        "repo": "zmk-nix",
+        "rev": "10ff94d448165c6188e4a9f620a9dc543ed7feaf",
+        "type": "github"
+      },
+      "original": {
+        "owner": "lilyinstarlight",
+        "repo": "zmk-nix",
         "type": "github"
       }
     }

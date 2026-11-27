@@ -74,6 +74,17 @@
   inputs.i3-ws.inputs.flake-parts.follows = "flake-parts";
   inputs.i3-ws.inputs.nixpkgs.follows = "nixpkgs";
 
+  inputs.zmk-nix.url = "github:lilyinstarlight/zmk-nix";
+  inputs.zmk-nix.inputs.nixpkgs.follows = "nixpkgs";
+
+  inputs.zmk.url = "github:zmkfirmware/zmk";
+  inputs.zmk.flake = false;
+
+  # Must match the Zephyr revision in ZMK's `app/west.yml`, the Glove80 firmware
+  # build fails with instructions when they diverge
+  inputs.zephyr.url = "github:zmkfirmware/zephyr/v4.1.0+zmk-fixes";
+  inputs.zephyr.flake = false;
+
   # REMOVEME when qt6.qtwebengine builds in Nixpkgs
   # https://github.com/NixOS/nixpkgs/pull/515997
   inputs.nixpkgs-anki.url = "github:NixOS/nixpkgs/nixpkgs-25.11-darwin";

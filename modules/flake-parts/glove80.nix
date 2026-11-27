@@ -1,0 +1,310 @@
+{ inputs, ... }:
+{
+  perSystem =
+    {
+      self',
+      inputs',
+      pkgs,
+      lib,
+      ...
+    }:
+    let
+      inherit (inputs'.zmk-nix.legacyPackages) fetchZephyrDeps buildSplitKeyboard;
+
+      # Settings from MoErgo's Glove80 board defconfigs that upstream ZMK lacks,
+      # each rendered to `<name>.conf` which ZMK applies to the `<name>` board or
+      # to every board in the `<name>` board directory
+      kconfig = {
+        glove80 = {
+          ZMK_KEYBOARD_NAME = "Glove80";
+          # Keep the LED power rail off until underglow is turned on
+          ZMK_EXT_POWER_START = false;
+        };
+        glove80_lh = {
+          # Allow re-pairing an already paired host without clearing its bond first
+          BT_SMP_ALLOW_UNAUTH_OVERWRITE = true;
+          # `BT_SMP_ALLOW_UNAUTH_OVERWRITE` implies this
+          ZMK_BLE_PASSKEY_ENTRY = false;
+          # Needed for the right half's battery level in the RGB status display
+          ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING = true;
+          ZMK_USB_BOOT = true;
+          # Needed for Caps/Num/Scroll Lock in the RGB status display
+          ZMK_HID_INDICATORS = true;
+        };
+      };
+
+      # Rendered the way Kconfig writes `.config` so each line can be checked there
+      renderKconfig = lib.mapAttrsToList (
+        name: value:
+        if value == true then
+          "CONFIG_${name}=y"
+        else if value == false then
+          "# CONFIG_${name} is not set"
+        else if builtins.isInt value then
+          "CONFIG_${name}=${toString value}"
+        else if builtins.match "0x[0-9a-fA-F]+" value != null then
+          "CONFIG_${name}=${value}"
+        else
+          "CONFIG_${name}=${builtins.toJSON value}"
+      );
+
+      kconfigFiles = lib.mapAttrs (
+        name: settings: pkgs.writeText "${name}.conf" (lib.concatLines (renderKconfig settings))
+      ) kconfig;
+
+      src = pkgs.runCommand "glove80-zmk-config" { } ''
+        cp -r --no-preserve=mode ${
+          lib.fileset.toSource {
+            root = ../../files/glove80;
+            fileset = ../../files/glove80/config;
+          }
+        } $out
+        ${lib.concatLines (
+          lib.mapAttrsToList (name: file: "cp ${file} $out/config/${name}.conf") kconfigFiles
+        )}
+      '';
+
+      # MoErgo's RGB underglow status indicator (`&rgb_ug RGB_STATUS`) and
+      # `CONFIG_ZMK_EXT_POWER_START` aren't in upstream ZMK
+      zmk = pkgs.applyPatches {
+        name = "zmk-glove80";
+        src = inputs.zmk;
+
+        patches = [
+          (pkgs.fetchpatch {
+            name = "rgb-underglow-refresh-more-frequently.patch";
+            url = "https://github.com/moergo-sc/zmk/commit/9a46aa96c7271751fe5a991ca08627137361654e.patch";
+            hash = "sha256-ImbKZff2Y4WAzNQMeziz6o6kwcECJYnWlXgyLOuKnQo=";
+          })
+          (pkgs.fetchpatch {
+            name = "rgb-underglow-status-support.patch";
+            url = "https://github.com/moergo-sc/zmk/commit/8019ec71f0f3839608a94dc0aef97be0c574d093.patch";
+            # Conflicts with upstream renaming the endpoints API, fixed up in `postPatch`
+            excludes = [
+              "app/include/zmk/endpoints.h"
+              "app/src/endpoints.c"
+            ];
+            hash = "sha256-ovHV5vhAXVATzpy3fFJw8CM8tY3bnRpdCDEmVnJOIqw=";
+          })
+          (pkgs.fetchpatch {
+            name = "ext-power-start-kconfig.patch";
+            url = "https://github.com/moergo-sc/zmk/commit/2ae391312db3c5232724ad09eff787db03a00ab6.patch";
+            hash = "sha256-h+xsZ+01iija/5QB3frb3qG4W8XYKS0jFR5gMPt0X6Q=";
+          })
+          (pkgs.fetchpatch {
+            name = "rgb-underglow-battery-level-comparisons.patch";
+            url = "https://github.com/moergo-sc/zmk/commit/27ef15aa49d80001123cb5975b74a0e7c9ecc238.patch";
+            hash = "sha256-NDGUOxOjSiIeqEnS82FqKPJyw1QF+0h25vobVRi/dGw=";
+          })
+          (pkgs.fetchpatch {
+            name = "split-battery-level-absent-transport.patch";
+            url = "https://github.com/moergo-sc/zmk/commit/2f73a230e2fc7b2bd64a9736181e87bf54338131.patch";
+            hash = "sha256-D5067We3Q81aAB1cDsxxqiQqejO4r2grmXG8gC6XjkI=";
+          })
+        ];
+
+        # Only light the fallback LED when a transport other than the preferred
+        # one is in use, upstream's selected endpoint is `ZMK_TRANSPORT_NONE`
+        # when nothing is connected
+        postPatch = ''
+          substituteInPlace app/src/rgb_underglow.c \
+            --replace-fail 'zmk_endpoints_selected()' 'zmk_endpoint_get_selected()' \
+            --replace-fail '!zmk_endpoints_preferred_transport_is_active()' \
+              'active_endpoint.transport != ZMK_TRANSPORT_NONE && active_endpoint.transport != zmk_endpoint_get_preferred_transport()'
+        '';
+      };
+
+      lock = lib.importJSON ../../flake.lock;
+      zephyrLock = lock.nodes.${lock.nodes.root.inputs.zephyr};
+
+      # Copied by content so they only change when the manifests do, rather than
+      # on every bump of `inputs.zmk` or `inputs.zephyr`
+      copyManifest =
+        name: path: builtins.toFile name (builtins.unsafeDiscardStringContext (builtins.readFile path));
+      zmkManifest = copyManifest "zmk-west.yml" "${inputs.zmk}/app/west.yml";
+      zephyrManifest = copyManifest "zephyr-west.yml" "${inputs.zephyr}/west.yml";
+
+      # Resolves the same Zephyr modules as ZMK's own `app/west.yml`, but without
+      # west fetching ZMK and Zephyr which come from the flake inputs instead
+      generateModulesManifest = ''
+        wanted=$(yq '.manifest.projects[] | select(.name == "zephyr") | .revision' ${zmkManifest})
+        if [ "$wanted" != ${lib.escapeShellArg zephyrLock.original.ref} ]; then
+          echo "ZMK's app/west.yml wants Zephyr '$wanted' but inputs.zephyr tracks '${zephyrLock.original.ref}', update inputs.zephyr.url in flake.nix" >&2
+          exit 1
+        fi
+
+        mkdir -p $out/manifest
+
+        # `self` is relative to the original repos
+        yq 'del(.manifest.self) | del(.manifest.projects[] | select(.name == "zephyr"))' \
+          ${zmkManifest} > $out/manifest/zmk.yml
+        yq 'del(.manifest.self)' ${zephyrManifest} > $out/manifest/zephyr.yml
+
+        # ZMK's projects are imported first so its pins (e.g. `hal_stm32`) win
+        # over Zephyr's, then Zephyr's modules filtered like ZMK imports them
+        yq '{
+          "manifest": {
+            "group-filter": .manifest.group-filter,
+            "self": {
+              "import": [
+                "zmk.yml",
+                {
+                  "file": "zephyr.yml",
+                  "name-blocklist": (.manifest.projects[] | select(.name == "zephyr") | .import.name-blocklist)
+                }
+              ]
+            }
+          }
+        }' ${zmkManifest} > $out/manifest/west.yml
+      '';
+
+      modulesManifest = pkgs.runCommand "glove80-west-modules-manifest" {
+        nativeBuildInputs = [ pkgs.yq-go ];
+      } generateModulesManifest;
+
+      zephyrModulesHash = "sha256-R5z5Wj4YPnErbj9jEssP2AjAING/mgWO82qE0pLQOxU=";
+
+      zephyrModules = fetchZephyrDeps {
+        # Changes whenever the modules to fetch do, so a stale `hash` fails the
+        # build instead of silently reusing the previously fetched modules
+        name = "glove80-zephyr-modules-${
+          builtins.substring 0 12 (builtins.hashString "sha256" generateModulesManifest)
+        }";
+        src = modulesManifest;
+        westRoot = "manifest";
+        hash = zephyrModulesHash;
+      };
+
+      # `west build` is one of Zephyr's west commands, so Zephyr has to be a project
+      buildManifest =
+        pkgs.runCommand "glove80-west-build-manifest"
+          {
+            nativeBuildInputs = [ pkgs.yq-go ];
+          }
+          ''
+            cp -r --no-preserve=mode ${modulesManifest}/manifest $out
+            yq -i '.manifest.projects = [{
+              "name": "zephyr",
+              "url": "https://github.com/${zephyrLock.original.owner}/${zephyrLock.original.repo}",
+              "revision": "${inputs.zephyr.rev}",
+              "west-commands": "scripts/west-commands.yml"
+            }]' $out/west.yml
+          '';
+    in
+    {
+      # Each half's bootloader only writes the UF2 blocks with its own family ID,
+      # so like MoErgo's builds one file with both halves can flash either half
+      packages.glove80-firmware =
+        (buildSplitKeyboard {
+          name = "glove80-firmware";
+          inherit src;
+          westDeps = zephyrModules;
+          zephyrDepsHash = zephyrModulesHash;
+
+          board = "glove80_%PART%";
+          parts = [
+            "lh"
+            "rh"
+          ];
+
+          # zmk-nix reads the version from Zephyr's `.git` which flake inputs lack
+          dontAddZephyrVersion = true;
+          extraCmakeFlags = [ "-DBUILD_VERSION=${inputs.zephyr.rev}" ];
+
+          preConfigure = ''
+            cp -r --no-preserve=mode ${zmk} zmk
+            cp -r --no-preserve=mode ${inputs.zephyr} zephyr
+            cp -r --no-preserve=mode ${buildManifest} manifest
+          '';
+
+          # Kconfig only warns when a setting can't take effect (e.g. an unmet
+          # dependency), so check every rendered line made it into `.config`
+          postConfigure = ''
+            board=$(sed -n 's|^CONFIG_BOARD_TARGET="\([^/"]*\).*|\1|p' zephyr/.config)
+            ${lib.concatLines (
+              lib.mapAttrsToList (name: file: ''
+                if [ ${name} = glove80 ] || [ ${name} = "$board" ]; then
+                  while IFS= read -r line; do
+                    if ! grep -qxF -- "$line" zephyr/.config; then
+                      symbol=$(sed 's/^# //; s/[= ].*//' <<< "$line")
+                      actual=$(grep -E "^(# )?$symbol[= ]" zephyr/.config || echo "absent")
+                      echo "${name}.conf: expected '$line' but zephyr/.config has '$actual'" >&2
+                      kconfigMismatch=1
+                    fi
+                  done < ${file}
+                fi
+              '') kconfigFiles
+            )}
+            if [ -n "''${kconfigMismatch-}" ]; then
+              exit 1
+            fi
+          '';
+        }).overrideAttrs
+          (old: {
+            buildCommand = old.buildCommand + ''
+              cat "$lh"/zmk.uf2 "$rh"/zmk.uf2 > $out/glove80.uf2
+            '';
+          });
+
+      packages.glove80-flash =
+        if pkgs.stdenv.hostPlatform.isDarwin then
+          pkgs.writeShellApplication {
+            name = "glove80-flash";
+            text = ''
+              if [ $# -eq 0 ]; then
+                set -- lh rh
+              fi
+
+              declare -A requested=()
+              for half in "$@"; do
+                case "$half" in
+                  lh | rh) requested[$half]=1 ;;
+                  *)
+                    echo "Unknown half '$half', expected 'lh' or 'rh'" >&2
+                    exit 1
+                    ;;
+                esac
+              done
+
+              # MoErgo recommends the right half first as the left half is the one
+              # connected to the computer
+              for half in rh lh; do
+                if [ -z "''${requested[$half]-}" ]; then
+                  continue
+                fi
+
+                case "$half" in
+                  lh) side=left ;;
+                  rh) side=right ;;
+                esac
+
+                volume="/Volumes/GLV80''${half^^}BOOT"
+
+                echo "Put the $side half into bootloader mode and connect it over USB..."
+                until [ -d "$volume" ]; do sleep 1; done
+
+                # macOS' `cp` as `-X` skips extended attributes which the bootloader's
+                # FAT volume would otherwise get as `._` files
+                if ! /bin/cp -X ${self'.packages.glove80-firmware}/glove80.uf2 "$volume"/; then
+                  # The half can reboot before macOS finishes the copy, failing it
+                  # even though the firmware was written
+                  for _ in {1..5}; do
+                    if [ ! -d "$volume" ]; then break; fi
+                    sleep 1
+                  done
+                  if [ -d "$volume" ]; then
+                    echo "Failed to copy the firmware to the $side half" >&2
+                    exit 1
+                  fi
+                fi
+
+                # The half reboots once the firmware has been written
+                until [ ! -d "$volume" ]; do sleep 1; done
+                echo "Flashed the $side half"
+              done
+            '';
+          }
+        else
+          inputs'.zmk-nix.packages.flash.override { firmware = self'.packages.glove80-firmware; };
+    };
+}
