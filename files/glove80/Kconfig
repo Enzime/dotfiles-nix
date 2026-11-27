@@ -2,3 +2,8 @@ config ZMK_BEHAVIOR_BLUETOOTH_DFU
     bool
     default y
     depends on DT_HAS_ZMK_BEHAVIOR_BLUETOOTH_DFU_ENABLED
+
+config ZMK_BLUETOOTH_DFU_RAW_HID
+    bool "Start Bluetooth DFU from the host over zmk-raw-hid"
+    default y
+    depends on ZMK_BEHAVIOR_BLUETOOTH_DFU && RAW_HID

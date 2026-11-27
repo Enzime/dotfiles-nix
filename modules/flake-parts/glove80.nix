@@ -11,9 +11,9 @@
     let
       inherit (inputs'.zmk-nix.legacyPackages) fetchZephyrDeps buildSplitKeyboard;
 
-      # Settings from MoErgo's Glove80 board defconfigs that upstream ZMK lacks,
-      # each rendered to `<name>.conf` which ZMK applies to the `<name>` board or
-      # to every board in the `<name>` board directory
+      # Kconfig settings, mostly from MoErgo's Glove80 board defconfigs that
+      # upstream ZMK lacks, each rendered to `<name>.conf` which ZMK applies to
+      # the `<name>` board or to every board in the `<name>` board directory
       kconfig = {
         glove80 = {
           ZMK_KEYBOARD_NAME = "Glove80";
@@ -30,6 +30,11 @@
           ZMK_USB_BOOT = true;
           # Needed for Caps/Num/Scroll Lock in the RGB status display
           ZMK_HID_INDICATORS = true;
+          # A vendor HID interface over USB and Bluetooth, which `glove80-flash-bt`
+          # uses to put either half into Bluetooth DFU mode. What zmk-raw-hid's
+          # `raw_hid_adapter` shield sets, and only the central half can have it
+          RAW_HID = true;
+          USB_HID_DEVICE_COUNT = 2;
         };
       };
 
@@ -229,6 +234,9 @@
             cp -r --no-preserve=mode ${zmk} zmk
             cp -r --no-preserve=mode ${inputs.zephyr} zephyr
             cp -r --no-preserve=mode ${buildManifest} manifest
+
+            # Overrides zmk-nix's `ZMK_EXTRA_MODULES`, which only has our module
+            westBuildFlagsArray+=("-DZMK_EXTRA_MODULES=$zmkModuleRoot;${inputs.zmk-raw-hid}")
           '';
 
           # For the Bluetooth DFU packages
@@ -346,23 +354,67 @@
       packages.glove80-flash-bt =
         pkgs.writers.writePython3Bin "glove80-flash-bt"
           {
-            libraries = [ pkgs.python3Packages.nrf-ota ];
+            libraries = [
+              pkgs.python3Packages.hidapi
+              pkgs.python3Packages.nrf-ota
+            ];
             flakeIgnore = [ "E501" ];
           }
           ''
             import asyncio
             import sys
 
+            import hid
             from nrf_ota import DFUError, DeviceNotFoundError, perform_dfu, scan_for_devices
 
             FIRMWARE = "${self'.packages.glove80-firmware}"
-            SIDES = {"lh": ("left", "Magic + Tab"), "rh": ("right", "Magic + \\")}
+            # Each half's name, its keys for `&bt_dfu`, and its target for
+            # `bluetooth_dfu_raw_hid.c`: the left half itself, or the right half
+            # as the left half's first peripheral
+            SIDES = {"lh": ("left", "Magic + Tab", 0xFF), "rh": ("right", "Magic + \\", 0x00)}
             # The bootloader's Bluetooth DFU mode always advertises this name, so
             # only one half can be in it at a time
             DFU_NAME = "AdaDFU"
 
+            # zmk-raw-hid's defaults, on the left half over USB or Bluetooth
+            VENDOR_ID, PRODUCT_ID = 0x16C0, 0x27DB
+            RAW_HID_USAGE_PAGE, RAW_HID_USAGE = 0xFF60, 0x61
+            RAW_HID_REPORT_SIZE = 32
+            MAGIC = b"G80BTDFU"
 
-            async def find_dfu_target(timeout=60):
+
+            def crc8(data):
+                crc = 0
+                for byte in data:
+                    crc ^= byte
+                    for _ in range(8):
+                        crc = ((crc << 1) ^ 0x07) & 0xFF if crc & 0x80 else (crc << 1) & 0xFF
+                return crc
+
+
+            def request_dfu(target):
+                """Asks the left half to put `target` into Bluetooth DFU mode, returns whether it was asked"""
+                interfaces = [
+                    d for d in hid.enumerate(VENDOR_ID, PRODUCT_ID)
+                    if d["usage_page"] == RAW_HID_USAGE_PAGE and d["usage"] == RAW_HID_USAGE
+                ]
+                if not interfaces:
+                    return False
+                packet = MAGIC + bytes([target])
+                packet += bytes([crc8(packet)])
+                device = hid.device()
+                device.open_path(interfaces[0]["path"])
+                try:
+                    # Prefixed with the report ID, which zmk-raw-hid doesn't use. The
+                    # result isn't checked as the left half can reboot before
+                    # acknowledging it, and `AdaDFU` showing up is what counts
+                    device.write(b"\x00" + packet.ljust(RAW_HID_REPORT_SIZE, b"\x00"))
+                finally:
+                    device.close()
+                return True
+
+
+            async def find_dfu_target(timeout):
                 deadline = asyncio.get_running_loop().time() + timeout
                 while asyncio.get_running_loop().time() < deadline:
                     targets = [d for d in await scan_for_devices(timeout=2) if d.name == DFU_NAME]
@@ -370,7 +422,7 @@
                         sys.exit(f"Found {len(targets)} {DFU_NAME} devices, only one half can be in Bluetooth DFU mode at a time")
                     if targets:
                         return targets[0]
-                sys.exit(f"No {DFU_NAME} device found after {timeout} s")
+                return None
 
 
             last_percent = None
@@ -385,9 +437,16 @@
 
 
             async def flash(half):
-                side, keys = SIDES[half]
-                print(f"Press {keys} to put the {side} half into Bluetooth DFU mode...")
-                target = await find_dfu_target()
+                side, keys, raw_hid_target = SIDES[half]
+                target = None
+                if request_dfu(raw_hid_target):
+                    print(f"Asked the {side} half to go into Bluetooth DFU mode...")
+                    target = await find_dfu_target(timeout=20)
+                if target is None:
+                    print(f"Press {keys} to put the {side} half into Bluetooth DFU mode...")
+                    target = await find_dfu_target(timeout=60)
+                if target is None:
+                    sys.exit(f"No {DFU_NAME} device found after 60 s")
                 print(f"Found {DFU_NAME} ({target.address}), flashing the {side} half")
                 try:
                     await perform_dfu(

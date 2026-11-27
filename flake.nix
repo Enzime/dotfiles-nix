@@ -85,6 +85,10 @@
   inputs.zephyr.url = "github:zmkfirmware/zephyr/v4.1.0+zmk-fixes";
   inputs.zephyr.flake = false;
 
+  # Lets `glove80-flash-bt` put a half into Bluetooth DFU mode without a key press
+  inputs.zmk-raw-hid.url = "github:zzeneg/zmk-raw-hid";
+  inputs.zmk-raw-hid.flake = false;
+
   # REMOVEME when qt6.qtwebengine builds in Nixpkgs
   # https://github.com/NixOS/nixpkgs/pull/515997
   inputs.nixpkgs-anki.url = "github:NixOS/nixpkgs/nixpkgs-25.11-darwin";

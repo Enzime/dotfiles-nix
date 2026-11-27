@@ -556,7 +556,8 @@
         "treefmt-nix": "treefmt-nix",
         "zephyr": "zephyr",
         "zmk": "zmk",
-        "zmk-nix": "zmk-nix"
+        "zmk-nix": "zmk-nix",
+        "zmk-raw-hid": "zmk-raw-hid"
       }
     },
     "sops-nix": {
@@ -693,6 +694,22 @@
       "original": {
         "owner": "lilyinstarlight",
         "repo": "zmk-nix",
+        "type": "github"
+      }
+    },
+    "zmk-raw-hid": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1787601905,
+        "narHash": "sha256-r4EpCQqbxLMRbPieopBImNWtYBXfV91P9yDsHsqnVLI=",
+        "owner": "zzeneg",
+        "repo": "zmk-raw-hid",
+        "rev": "6a37765dfab6197292e7a9f47305dcf87386d56a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zzeneg",
+        "repo": "zmk-raw-hid",
         "type": "github"
       }
     }
