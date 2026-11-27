@@ -62,7 +62,8 @@
       '';
 
       # MoErgo's RGB underglow status indicator (`&rgb_ug RGB_STATUS`) and
-      # `CONFIG_ZMK_EXT_POWER_START` aren't in upstream ZMK
+      # `CONFIG_ZMK_EXT_POWER_START` aren't in upstream ZMK, and our own patch
+      # pulses chosen LEDs on both halves while the status is shown
       zmk = pkgs.applyPatches {
         name = "zmk-glove80";
         src = inputs.zmk;
@@ -98,6 +99,7 @@
             url = "https://github.com/moergo-sc/zmk/commit/2f73a230e2fc7b2bd64a9736181e87bf54338131.patch";
             hash = "sha256-D5067We3Q81aAB1cDsxxqiQqejO4r2grmXG8gC6XjkI=";
           })
+          ../../files/zmk-rgb-underglow-status-pulse.patch
         ];
 
         # Only light the fallback LED when a transport other than the preferred
