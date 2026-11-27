@@ -1,0 +1,1 @@
+target_sources_ifdef(CONFIG_ZMK_BEHAVIOR_BLUETOOTH_DFU app PRIVATE src/behaviors/behavior_bluetooth_dfu.c)

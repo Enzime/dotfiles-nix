@@ -52,13 +52,10 @@
         name: settings: pkgs.writeText "${name}.conf" (lib.concatLines (renderKconfig settings))
       ) kconfig;
 
+      # The ZMK config in `config/`, and a ZMK module in the root that zmk-nix
+      # builds with as it has a `zephyr/module.yml`
       src = pkgs.runCommand "glove80-zmk-config" { } ''
-        cp -r --no-preserve=mode ${
-          lib.fileset.toSource {
-            root = ../../files/glove80;
-            fileset = ../../files/glove80/config;
-          }
-        } $out
+        cp -r --no-preserve=mode ${../../files/glove80} $out
         ${lib.concatLines (
           lib.mapAttrsToList (name: file: "cp ${file} $out/config/${name}.conf") kconfigFiles
         )}
@@ -190,6 +187,21 @@
               "west-commands": "scripts/west-commands.yml"
             }]' $out/west.yml
           '';
+
+      # Packages firmware for the bootloader's Bluetooth DFU. Nordic's licence
+      # is unfree, and `ecdsa` is only used to sign packages, which the
+      # bootloader doesn't check, and is marked insecure (CVE-2024-23342)
+      adafruit-nrfutil =
+        (import inputs.nixpkgs {
+          inherit (pkgs.stdenv.hostPlatform) system;
+          config.allowUnfreePredicate = pkg: lib.getName pkg == "adafruit-nrfutil";
+        }).adafruit-nrfutil.overridePythonAttrs
+          (old: {
+            dependencies = builtins.filter (dep: (dep.pname or null) != "ecdsa") old.dependencies;
+            pythonRemoveDeps = [ "ecdsa" ];
+            # Most of the tests cover signing
+            doCheck = false;
+          });
     in
     {
       # Each half's bootloader only writes the UF2 blocks with its own family ID,
@@ -217,6 +229,11 @@
             cp -r --no-preserve=mode ${buildManifest} manifest
           '';
 
+          # For the Bluetooth DFU packages
+          postInstall = ''
+            cp zephyr/zmk.hex $out/
+          '';
+
           # Kconfig only warns when a setting can't take effect (e.g. an unmet
           # dependency), so check every rendered line made it into `.config`
           postConfigure = ''
@@ -241,8 +258,25 @@
           '';
         }).overrideAttrs
           (old: {
+            nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [
+              adafruit-nrfutil
+              pkgs.strip-nondeterminism
+            ];
             buildCommand = old.buildCommand + ''
               cat "$lh"/zmk.uf2 "$rh"/zmk.uf2 > $out/glove80.uf2
+
+              # Unlike the UF2s, Bluetooth DFU packages can't tell which half
+              # they're for, so one per half. The bootloader only accepts the
+              # Adafruit device type and the application doesn't use the
+              # SoftDevice so any is fine
+              for part in $parts; do
+                adafruit-nrfutil dfu genpkg \
+                  --dev-type 0x0052 \
+                  --sd-req 0xFFFE \
+                  --application "''${!part}"/zmk.hex \
+                  $out/glove80_"$part".zip
+              done
+              strip-nondeterminism $out/*.zip
             '';
           });
 
@@ -306,5 +340,80 @@
           }
         else
           inputs'.zmk-nix.packages.flash.override { firmware = self'.packages.glove80-firmware; };
+
+      packages.glove80-flash-bt =
+        pkgs.writers.writePython3Bin "glove80-flash-bt"
+          {
+            libraries = [ pkgs.python3Packages.nrf-ota ];
+            flakeIgnore = [ "E501" ];
+          }
+          ''
+            import asyncio
+            import sys
+
+            from nrf_ota import DFUError, DeviceNotFoundError, perform_dfu, scan_for_devices
+
+            FIRMWARE = "${self'.packages.glove80-firmware}"
+            SIDES = {"lh": ("left", "Magic + Tab"), "rh": ("right", "Magic + \\")}
+            # The bootloader's Bluetooth DFU mode always advertises this name, so
+            # only one half can be in it at a time
+            DFU_NAME = "AdaDFU"
+
+
+            async def find_dfu_target(timeout=60):
+                deadline = asyncio.get_running_loop().time() + timeout
+                while asyncio.get_running_loop().time() < deadline:
+                    targets = [d for d in await scan_for_devices(timeout=2) if d.name == DFU_NAME]
+                    if len(targets) > 1:
+                        sys.exit(f"Found {len(targets)} {DFU_NAME} devices, only one half can be in Bluetooth DFU mode at a time")
+                    if targets:
+                        return targets[0]
+                sys.exit(f"No {DFU_NAME} device found after {timeout} s")
+
+
+            last_percent = None
+
+
+            def print_progress(percent):
+                # Called for every packet, so only print when the whole percent changes
+                global last_percent
+                if int(percent) != last_percent:
+                    last_percent = int(percent)
+                    print(f"\r  {last_percent:3d}%", end="", flush=True)
+
+
+            async def flash(half):
+                side, keys = SIDES[half]
+                print(f"Press {keys} to put the {side} half into Bluetooth DFU mode...")
+                target = await find_dfu_target()
+                print(f"Found {DFU_NAME} ({target.address}), flashing the {side} half")
+                try:
+                    await perform_dfu(
+                        f"{FIRMWARE}/glove80_{half}.zip",
+                        target,
+                        on_progress=print_progress,
+                        on_log=lambda message: print(f"  {message}"),
+                    )
+                except (DFUError, DeviceNotFoundError) as exc:
+                    sys.exit(
+                        f"\nFailed to flash the {side} half: {exc}\n"
+                        f"If it doesn't start up again, flash it over USB with `glove80-flash {half}`"
+                    )
+                print(f"\nFlashed the {side} half")
+
+
+            async def main(halves):
+                for half in halves:
+                    if half not in SIDES:
+                        sys.exit(f"Unknown half '{half}', expected 'lh' or 'rh'")
+                # The right half first as the left half is the one connected to
+                # the computer
+                for half in ("rh", "lh"):
+                    if half in halves:
+                        await flash(half)
+
+
+            asyncio.run(main(sys.argv[1:] or ["lh", "rh"]))
+          '';
     };
 }

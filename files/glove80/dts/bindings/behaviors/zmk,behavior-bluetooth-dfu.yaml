@@ -1,0 +1,5 @@
+description: Reboot into the Adafruit nRF52 bootloader's Bluetooth DFU mode
+
+compatible: "zmk,behavior-bluetooth-dfu"
+
+include: zero_param.yaml

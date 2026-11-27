@@ -1,0 +1,6 @@
+name: glove80
+build:
+  cmake: .
+  kconfig: Kconfig
+  settings:
+    dts_root: .
