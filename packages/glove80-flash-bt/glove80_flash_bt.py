@@ -98,15 +98,21 @@ def reported_addresses():
     try:
         send(device, ADDRESSES_MAGIC, 0)
         deadline = time.monotonic() + 2
+        # Reads wait for the rest of the time, so only another module's report
+        # arriving first means waiting again
         while (remaining := deadline - time.monotonic()) > 0:
             report = bytes(device.read(RAW_HID_REPORT_SIZE, int(remaining * 1000)))
+            if not report:
+                break
             if report.startswith(ADDRESSES_MAGIC):
                 entries = report[len(ADDRESSES_MAGIC) + 1:]
                 count = report[len(ADDRESSES_MAGIC)]
+                # The padding of a reply claiming more entries than it has would
+                # otherwise be the right half at address zero
                 return {
                     HALVES_BY_TARGET[entry[0]]: dfu_address(entry[1:])
                     for entry in (entries[i * 7:(i + 1) * 7] for i in range(count))
-                    if len(entry) == 7 and entry[0] in HALVES_BY_TARGET
+                    if len(entry) == 7 and entry[0] in HALVES_BY_TARGET and any(entry[1:])
                 }
     except (OSError, ValueError):
         pass
@@ -185,13 +191,14 @@ def load_addresses():
 
 
 def check_address(half, address, addresses):
-    """Returns why `address` isn't `half`'s, or None if it can be"""
+    """Returns why `address` isn't `half`'s, or None if it can be
+
+    The half was found by its own address when that's known, so this only
+    needs to catch the other half, and ask when this half's isn't known"""
     side = SIDES[half][0]
     other = "lh" if half == "rh" else "rh"
     if addresses.get(other) == address:
         return f"{DFU_NAME} ({address}) is the {SIDES[other][0]} half, not the {side} half"
-    if addresses.get(half, address) != address:
-        return f"{DFU_NAME} ({address}) isn't the {side} half, which is {addresses[half]}"
     if half not in addresses:
         try:
             answer = input(f"Can't tell which half {DFU_NAME} ({address}) is, flash the {side} half's firmware to it? [y/N] ")

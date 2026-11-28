@@ -141,8 +141,8 @@ def test_reported_addresses_skip_other_reports(raw_hid):
     assert flasher.reported_addresses() == {"lh": LH}
 
 
-def test_reported_addresses_skip_unknown_entries(raw_hid):
-    raw_hid(reply((0x05, RH_BT), (0xFF, LH_BT)))
+def test_reported_addresses_skip_unknown_and_missing_entries(raw_hid):
+    raw_hid(reply((0x05, RH_BT), (0xFF, LH_BT), count=4))
     assert flasher.reported_addresses() == {"lh": LH}
 
 
@@ -171,7 +171,6 @@ def test_nothing_is_cached_without_an_answer(monkeypatch, state):
         ("rh", RH, BOTH, None, None),
         ("rh", LH, BOTH, None, "is the left half, not the right half"),
         ("lh", RH, {"rh": RH}, None, "is the right half, not the left half"),
-        ("rh", "AA:BB:CC:DD:EE:FF", BOTH, None, "isn't the right half, which is " + RH),
         ("rh", RH, {}, "y", None),
         ("rh", RH, {}, "n", "Not flashing"),
         ("rh", RH, {}, EOFError, "Not flashing"),
