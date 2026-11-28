@@ -1,20 +1,31 @@
 /*
- * Puts a half into Bluetooth DFU mode when the host sends a raw HID report, so
- * `glove80-flash-bt` doesn't need anyone to press `&bt_dfu`
+ * Lets `glove80-flash-bt` put a half into Bluetooth DFU mode without anyone
+ * pressing `&bt_dfu`, and tell which half is in it, over raw HID reports:
  *
- *   byte[0..7] = "G80BTDFU"
- *   byte[8]    = target: 0xFF for this (central) half, otherwise the peripheral slot
+ *   byte[0..7] = "G80BTDFU" to put a half into Bluetooth DFU mode, or
+ *                "G80ADDRS" to ask for the halves' Bluetooth addresses
+ *   byte[8]    = "G80BTDFU": target, 0xFF for this (central) half, otherwise the
+ *                peripheral slot. "G80ADDRS": zero
  *   byte[9]    = CRC-8 (poly 0x07, init 0x00) over byte[0..8]
  *   byte[10..] = zero
  *
- * The magic and CRC only guard against reports meant for something else, e.g.
- * zmk-hid-viz, whose command bytes are all 0xB0 or above. Nothing is sent back
- * since zmk-raw-hid's send isn't thread-safe, the host waits for the half to
- * advertise as `AdaDFU` instead
+ * "G80ADDRS" is answered with
+ *
+ *   byte[0..7]  = "G80ADDRS"
+ *   byte[8]     = number of halves that follow
+ *   byte[9..]   = per half, its target as above then its address, most
+ *                 significant byte first
+ *
+ * The magics and CRC only guard against reports meant for something else, e.g.
+ * zmk-hid-viz, whose command bytes are all 0xB0 or above. zmk-raw-hid's send
+ * isn't thread-safe, so a module also sending reports (zmk-hid-viz does) could
+ * garble the answer, which the host would then ignore
  */
 
 #include <string.h>
 
+#include <zephyr/bluetooth/bluetooth.h>
+#include <zephyr/bluetooth/conn.h>
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/kernel.h>
@@ -42,10 +53,13 @@ BUILD_ASSERT(sizeof(BT_DFU_DEV) <= ZMK_SPLIT_RUN_BEHAVIOR_DEV_LEN,
              "The Bluetooth DFU behavior's node name is too long to run on a peripheral");
 #endif
 
-static const uint8_t magic[] = {'G', '8', '0', 'B', 'T', 'D', 'F', 'U'};
+static const uint8_t dfu_magic[] = {'G', '8', '0', 'B', 'T', 'D', 'F', 'U'};
+static const uint8_t addresses_magic[] = {'G', '8', '0', 'A', 'D', 'D', 'R', 'S'};
 
-#define TARGET_OFFSET sizeof(magic)
-#define CRC_OFFSET (TARGET_OFFSET + 1)
+BUILD_ASSERT(sizeof(dfu_magic) == sizeof(addresses_magic));
+
+#define ARG_OFFSET sizeof(dfu_magic)
+#define CRC_OFFSET (ARG_OFFSET + 1)
 #define PACKET_LEN (CRC_OFFSET + 1)
 
 #define TARGET_CENTRAL 0xFF
@@ -61,8 +75,8 @@ static uint8_t crc8(const uint8_t *data, size_t len) {
     return crc;
 }
 
-static bool packet_valid(const uint8_t *data, uint8_t len) {
-    if (len < PACKET_LEN || memcmp(data, magic, sizeof(magic)) != 0 ||
+static bool packet_valid(const uint8_t *data, uint8_t len, const uint8_t *magic) {
+    if (len < PACKET_LEN || memcmp(data, magic, sizeof(dfu_magic)) != 0 ||
         crc8(data, CRC_OFFSET) != data[CRC_OFFSET]) {
         return false;
     }
@@ -104,30 +118,90 @@ static K_WORK_DELAYABLE_DEFINE(trigger_work, trigger);
 // that carried the report, which the host then sees as a failure
 #define LOCAL_REBOOT_DELAY K_MSEC(100)
 
-static int raw_hid_listener(const zmk_event_t *eh) {
-    const struct raw_hid_received_event *ev = as_raw_hid_received_event(eh);
-    if (ev == NULL || !packet_valid(ev->data, ev->length)) {
-        return ZMK_EV_EVENT_BUBBLE;
-    }
-
-    uint8_t target = ev->data[TARGET_OFFSET];
+static void request_dfu(uint8_t target) {
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE) && IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
     if (target != TARGET_CENTRAL && target >= CONFIG_ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS) {
 #else
     if (target != TARGET_CENTRAL) {
 #endif
         LOG_WRN("Ignoring Bluetooth DFU request for unknown target %d", target);
-        return ZMK_EV_EVENT_BUBBLE;
+        return;
     }
 
     if (!atomic_cas(&pending, 0, 1)) {
         LOG_WRN("Ignoring Bluetooth DFU request while one is pending");
-        return ZMK_EV_EVENT_BUBBLE;
+        return;
     }
 
     LOG_INF("Starting Bluetooth DFU on target %d", target);
     pending_target = target;
     k_work_schedule(&trigger_work, target == TARGET_CENTRAL ? LOCAL_REBOOT_DELAY : K_NO_WAIT);
+}
+
+#define COUNT_OFFSET sizeof(addresses_magic)
+
+static uint8_t reply[CONFIG_RAW_HID_REPORT_SIZE];
+
+BUILD_ASSERT(sizeof(reply) >= COUNT_OFFSET + 1 + 2 * (1 + sizeof(((bt_addr_t *)0)->val)),
+             "Raw HID reports are too small for both halves' addresses");
+
+struct reply_state {
+    size_t len;
+    uint8_t next_slot;
+};
+
+static void append_address(struct reply_state *state, uint8_t target, const bt_addr_le_t *addr) {
+    if (state->len + 1 + sizeof(addr->a.val) > sizeof(reply)) {
+        return;
+    }
+    reply[state->len++] = target;
+    for (int i = sizeof(addr->a.val) - 1; i >= 0; i--) {
+        reply[state->len++] = addr->a.val[i];
+    }
+    reply[COUNT_OFFSET]++;
+}
+
+// Like ZMK's split central, the connections this half is central for are to
+// its peripherals. Numbered in connection order, which only matters with more
+// than one peripheral
+static void append_peripheral(struct bt_conn *conn, void *data) {
+    struct bt_conn_info info;
+    if (bt_conn_get_info(conn, &info) < 0 || info.role != BT_CONN_ROLE_CENTRAL) {
+        return;
+    }
+    struct reply_state *state = data;
+    append_address(state, state->next_slot++, info.le.dst);
+}
+
+static void report_addresses(struct k_work *work) {
+    memset(reply, 0, sizeof(reply));
+    memcpy(reply, addresses_magic, sizeof(addresses_magic));
+    struct reply_state state = {.len = COUNT_OFFSET + 1};
+
+    bt_addr_le_t own[CONFIG_BT_ID_MAX];
+    size_t count = ARRAY_SIZE(own);
+    bt_id_get(own, &count);
+    if (count > BT_ID_DEFAULT) {
+        append_address(&state, TARGET_CENTRAL, &own[BT_ID_DEFAULT]);
+    }
+    bt_conn_foreach(BT_CONN_TYPE_LE, append_peripheral, &state);
+
+    raise_raw_hid_sent_event((struct raw_hid_sent_event){.data = reply, .length = sizeof(reply)});
+}
+
+static K_WORK_DEFINE(report_work, report_addresses);
+
+static int raw_hid_listener(const zmk_event_t *eh) {
+    const struct raw_hid_received_event *ev = as_raw_hid_received_event(eh);
+    if (ev == NULL) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+
+    if (packet_valid(ev->data, ev->length, dfu_magic)) {
+        request_dfu(ev->data[ARG_OFFSET]);
+    } else if (packet_valid(ev->data, ev->length, addresses_magic) && ev->data[ARG_OFFSET] == 0) {
+        k_work_submit(&report_work);
+    }
 
     return ZMK_EV_EVENT_BUBBLE;
 }

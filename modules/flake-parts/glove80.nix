@@ -362,7 +362,11 @@
           }
           ''
             import asyncio
+            import json
+            import os
             import sys
+            import time
+            from pathlib import Path
 
             import hid
             from nrf_ota import DFUError, DeviceNotFoundError, perform_dfu, scan_for_devices
@@ -376,11 +380,20 @@
             # only one half can be in it at a time
             DFU_NAME = "AdaDFU"
 
+            # The halves' `AdaDFU` addresses, from the Bluetooth addresses the left
+            # half reports, kept for when it can't as a half in Bluetooth DFU mode
+            # can't report its own. Needed as the packages can't tell the halves
+            # apart, unlike the UF2s
+            ADDRESSES = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "glove80-flash-bt/addresses.json"
+
             # zmk-raw-hid's defaults, on the left half over USB or Bluetooth
             VENDOR_ID, PRODUCT_ID = 0x16C0, 0x27DB
             RAW_HID_USAGE_PAGE, RAW_HID_USAGE = 0xFF60, 0x61
             RAW_HID_REPORT_SIZE = 32
-            MAGIC = b"G80BTDFU"
+            # See `bluetooth_dfu_raw_hid.c`
+            DFU_MAGIC = b"G80BTDFU"
+            ADDRESSES_MAGIC = b"G80ADDRS"
+            HALVES_BY_TARGET = {target: half for half, (_, _, target) in SIDES.items()}
 
 
             def crc8(data):
@@ -392,26 +405,69 @@
                 return crc
 
 
-            def request_dfu(target):
-                """Asks the left half to put `target` into Bluetooth DFU mode, returns whether it was asked"""
+            def open_raw_hid():
                 interfaces = [
                     d for d in hid.enumerate(VENDOR_ID, PRODUCT_ID)
                     if d["usage_page"] == RAW_HID_USAGE_PAGE and d["usage"] == RAW_HID_USAGE
                 ]
                 if not interfaces:
-                    return False
-                packet = MAGIC + bytes([target])
-                packet += bytes([crc8(packet)])
+                    return None
                 device = hid.device()
                 device.open_path(interfaces[0]["path"])
+                return device
+
+
+            def send(device, magic, arg):
+                packet = magic + bytes([arg])
+                packet += bytes([crc8(packet)])
+                # Prefixed with the report ID, which zmk-raw-hid doesn't use
+                device.write(b"\x00" + packet.ljust(RAW_HID_REPORT_SIZE, b"\x00"))
+
+
+            def request_dfu(target):
+                """Asks the left half to put `target` into Bluetooth DFU mode, returns whether it was asked"""
+                device = open_raw_hid()
+                if device is None:
+                    return False
                 try:
-                    # Prefixed with the report ID, which zmk-raw-hid doesn't use. The
-                    # result isn't checked as the left half can reboot before
+                    # The result isn't checked as the left half can reboot before
                     # acknowledging it, and `AdaDFU` showing up is what counts
-                    device.write(b"\x00" + packet.ljust(RAW_HID_REPORT_SIZE, b"\x00"))
+                    send(device, DFU_MAGIC, target)
                 finally:
                     device.close()
                 return True
+
+
+            def dfu_address(octets):
+                """The bootloader advertises with the chip's Bluetooth address with one added to its lowest byte"""
+                octets = bytearray(octets)
+                octets[-1] = (octets[-1] + 1) & 0xFF
+                return ":".join(f"{octet:02X}" for octet in octets)
+
+
+            def reported_addresses():
+                """Asks the left half for the Bluetooth addresses of the halves it can, returns their `AdaDFU` addresses"""
+                device = open_raw_hid()
+                if device is None:
+                    return {}
+                try:
+                    send(device, ADDRESSES_MAGIC, 0)
+                    deadline = time.monotonic() + 2
+                    while (remaining := deadline - time.monotonic()) > 0:
+                        report = bytes(device.read(RAW_HID_REPORT_SIZE, int(remaining * 1000)))
+                        if report.startswith(ADDRESSES_MAGIC):
+                            entries = report[len(ADDRESSES_MAGIC) + 1:]
+                            count = report[len(ADDRESSES_MAGIC)]
+                            return {
+                                HALVES_BY_TARGET[entry[0]]: dfu_address(entry[1:])
+                                for entry in (entries[i * 7:(i + 1) * 7] for i in range(count))
+                                if len(entry) == 7 and entry[0] in HALVES_BY_TARGET
+                            }
+                except (OSError, ValueError):
+                    pass
+                finally:
+                    device.close()
+                return {}
 
 
             async def find_dfu_target(timeout):
@@ -425,6 +481,39 @@
                 return None
 
 
+            def load_addresses():
+                try:
+                    addresses = json.loads(ADDRESSES.read_text())
+                except FileNotFoundError:
+                    addresses = {}
+                reported = reported_addresses()
+                if reported:
+                    print("Bluetooth DFU addresses reported by the left half: " + ", ".join(f"{SIDES[half][0]} {address}" for half, address in sorted(reported.items())))
+                if any(addresses.get(half) != address for half, address in reported.items()):
+                    addresses.update(reported)
+                    ADDRESSES.parent.mkdir(parents=True, exist_ok=True)
+                    ADDRESSES.write_text(json.dumps(addresses, indent=2) + "\n")
+                return addresses
+
+
+            def check_address(half, address, addresses):
+                """Exits unless `address` can be `half`'s"""
+                side = SIDES[half][0]
+                other = "lh" if half == "rh" else "rh"
+                other_side = SIDES[other][0]
+                if addresses.get(other) == address:
+                    sys.exit(f"{DFU_NAME} ({address}) is the {other_side} half, not the {side} half. Switch the {other_side} half off and on to take it out of Bluetooth DFU mode")
+                if addresses.get(half, address) != address:
+                    sys.exit(f"{DFU_NAME} ({address}) isn't the {side} half, which is {addresses[half]}. Switch the half in Bluetooth DFU mode off and on to take it out of it")
+                if half not in addresses:
+                    try:
+                        answer = input(f"Can't tell which half {DFU_NAME} ({address}) is, flash the {side} half's firmware to it? [y/N] ")
+                    except EOFError:
+                        answer = ""
+                    if answer.strip().lower() != "y":
+                        sys.exit(f"Not flashing {DFU_NAME} ({address})")
+
+
             last_percent = None
 
 
@@ -436,7 +525,7 @@
                     print(f"\r  {last_percent:3d}%", end="", flush=True)
 
 
-            async def flash(half):
+            async def flash(half, addresses):
                 side, keys, raw_hid_target = SIDES[half]
                 target = None
                 if request_dfu(raw_hid_target):
@@ -447,6 +536,7 @@
                     target = await find_dfu_target(timeout=60)
                 if target is None:
                     sys.exit(f"No {DFU_NAME} device found after 60 s")
+                check_address(half, target.address.upper(), addresses)
                 print(f"Found {DFU_NAME} ({target.address}), flashing the {side} half")
                 try:
                     await perform_dfu(
@@ -467,11 +557,13 @@
                 for half in halves:
                     if half not in SIDES:
                         sys.exit(f"Unknown half '{half}', expected 'lh' or 'rh'")
+                # Before either half leaves the split link for Bluetooth DFU mode
+                addresses = load_addresses()
                 # The right half first as the left half is the one connected to
                 # the computer
                 for half in ("rh", "lh"):
                     if half in halves:
-                        await flash(half)
+                        await flash(half, addresses)
 
 
             asyncio.run(main(sys.argv[1:] or ["lh", "rh"]))
