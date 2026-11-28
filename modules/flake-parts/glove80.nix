@@ -361,6 +361,7 @@
             flakeIgnore = [ "E501" ];
           }
           ''
+            import argparse
             import asyncio
             import json
             import os
@@ -369,6 +370,8 @@
             from pathlib import Path
 
             import hid
+            from bleak import BleakClient
+            from bleak.exc import BleakError
             from nrf_ota import DFUError, DeviceNotFoundError, perform_dfu, scan_for_devices
 
             FIRMWARE = "${self'.packages.glove80-firmware}"
@@ -376,9 +379,13 @@
             # `bluetooth_dfu_raw_hid.c`: the left half itself, or the right half
             # as the left half's first peripheral
             SIDES = {"lh": ("left", "Magic + Tab", 0xFF), "rh": ("right", "Magic + \\", 0x00)}
-            # The bootloader's Bluetooth DFU mode always advertises this name, so
-            # only one half can be in it at a time
+            # The bootloader's Bluetooth DFU mode advertises this name on both halves,
+            # which are told apart by address
             DFU_NAME = "AdaDFU"
+            # The legacy DFU control point and its "reset" op code, which reboots a
+            # half back into its firmware as long as no update has started
+            DFU_CONTROL_POINT = "00001531-1212-efde-1523-785feabcd123"
+            OP_SYS_RESET = 0x06
 
             # The halves' `AdaDFU` addresses, from the Bluetooth addresses the left
             # half reports, kept for when it can't as a half in Bluetooth DFU mode
@@ -470,15 +477,58 @@
                 return {}
 
 
-            async def find_dfu_target(timeout):
+            async def waiting_halves(timeout=2):
+                """The devices in Bluetooth DFU mode by address, from one scan"""
+                return {d.address.upper(): d for d in await scan_for_devices(timeout=timeout) if d.name == DFU_NAME}
+
+
+            async def find_dfu_target(timeout, half, addresses):
+                """Waits for `half` to be in Bluetooth DFU mode, or any one half if its address isn't known"""
+                side = SIDES[half][0]
+                expected = addresses.get(half)
+                names = {address: SIDES[other][0] for other, address in addresses.items()}
+                ignored = set()
                 deadline = asyncio.get_running_loop().time() + timeout
                 while asyncio.get_running_loop().time() < deadline:
-                    targets = [d for d in await scan_for_devices(timeout=2) if d.name == DFU_NAME]
-                    if len(targets) > 1:
-                        sys.exit(f"Found {len(targets)} {DFU_NAME} devices, only one half can be in Bluetooth DFU mode at a time")
-                    if targets:
-                        return targets[0]
+                    waiting = await waiting_halves()
+                    if expected is None:
+                        if len(waiting) > 1:
+                            sys.exit(f"Found {len(waiting)} halves in Bluetooth DFU mode and can't tell which is the {side} half, switch all but one off and on")
+                        if waiting:
+                            return next(iter(waiting.values()))
+                        continue
+                    if expected in waiting:
+                        return waiting[expected]
+                    for address in waiting.keys() - ignored:
+                        name = f"the {names[address]} half" if address in names else "not a known half"
+                        print(f"  Ignoring {DFU_NAME} ({address}), {name}, while waiting for the {side} half ({expected})")
+                        ignored.add(address)
                 return None
+
+
+            async def leave_dfu_mode(target):
+                """Reboots a half in Bluetooth DFU mode back into its firmware, returns whether it did"""
+                try:
+                    async with BleakClient(target) as client:
+                        await client.write_gatt_char(DFU_CONTROL_POINT, bytes([OP_SYS_RESET]), response=True)
+                except (BleakError, OSError, EOFError, asyncio.TimeoutError):
+                    # The bootloader can reboot before acknowledging the write
+                    pass
+                # The other half can still be in Bluetooth DFU mode
+                for _ in range(2):
+                    if target.address.upper() not in await waiting_halves():
+                        return True
+                return False
+
+
+            async def leave_all_dfu_mode():
+                """Takes every half in Bluetooth DFU mode back out of it"""
+                # Long enough to see a half that's still rebooting into it
+                for address, target in (await waiting_halves(timeout=6)).items():
+                    if await leave_dfu_mode(target):
+                        print(f"Took {DFU_NAME} ({address}) back out of Bluetooth DFU mode")
+                    else:
+                        print(f"Couldn't take {DFU_NAME} ({address}) back out of Bluetooth DFU mode, switch it off and on")
 
 
             def load_addresses():
@@ -497,24 +547,27 @@
 
 
             def check_address(half, address, addresses):
-                """Exits unless `address` can be `half`'s"""
+                """Returns why `address` isn't `half`'s, or None if it can be"""
                 side = SIDES[half][0]
                 other = "lh" if half == "rh" else "rh"
-                other_side = SIDES[other][0]
                 if addresses.get(other) == address:
-                    sys.exit(f"{DFU_NAME} ({address}) is the {other_side} half, not the {side} half. Switch the {other_side} half off and on to take it out of Bluetooth DFU mode")
+                    return f"{DFU_NAME} ({address}) is the {SIDES[other][0]} half, not the {side} half"
                 if addresses.get(half, address) != address:
-                    sys.exit(f"{DFU_NAME} ({address}) isn't the {side} half, which is {addresses[half]}. Switch the half in Bluetooth DFU mode off and on to take it out of it")
+                    return f"{DFU_NAME} ({address}) isn't the {side} half, which is {addresses[half]}"
                 if half not in addresses:
                     try:
                         answer = input(f"Can't tell which half {DFU_NAME} ({address}) is, flash the {side} half's firmware to it? [y/N] ")
                     except EOFError:
                         answer = ""
                     if answer.strip().lower() != "y":
-                        sys.exit(f"Not flashing {DFU_NAME} ({address})")
+                        return f"Not flashing {DFU_NAME} ({address})"
+                return None
 
 
             last_percent = None
+            # From asking for a half until its update starts, after which taking
+            # it back out of Bluetooth DFU mode would leave it without firmware
+            awaiting_update = False
 
 
             def print_progress(percent):
@@ -525,18 +578,38 @@
                     print(f"\r  {last_percent:3d}%", end="", flush=True)
 
 
-            async def flash(half, addresses):
+            async def flash(half, addresses, dry_run):
+                global awaiting_update
                 side, keys, raw_hid_target = SIDES[half]
+                awaiting_update = True
                 target = None
                 if request_dfu(raw_hid_target):
                     print(f"Asked the {side} half to go into Bluetooth DFU mode...")
-                    target = await find_dfu_target(timeout=20)
+                    target = await find_dfu_target(20, half, addresses)
+                elif half in addresses:
+                    # It can already be in it, e.g. when the left half can't be asked
+                    # because it's in it too
+                    target = (await waiting_halves()).get(addresses[half])
                 if target is None:
                     print(f"Press {keys} to put the {side} half into Bluetooth DFU mode...")
-                    target = await find_dfu_target(timeout=60)
+                    target = await find_dfu_target(60, half, addresses)
                 if target is None:
-                    sys.exit(f"No {DFU_NAME} device found after 60 s")
-                check_address(half, target.address.upper(), addresses)
+                    # Nothing more is flashed, so any half that is in it would be stuck
+                    awaiting_update = False
+                    await leave_all_dfu_mode()
+                    sys.exit(f"The {side} half wasn't in Bluetooth DFU mode after 60 s")
+                problem = check_address(half, target.address.upper(), addresses)
+                if problem is not None:
+                    awaiting_update = False
+                    if await leave_dfu_mode(target):
+                        sys.exit(f"{problem}, took it back out of Bluetooth DFU mode")
+                    sys.exit(f"{problem}, switch it off and on to take it out of Bluetooth DFU mode")
+                awaiting_update = False
+                if dry_run:
+                    if await leave_dfu_mode(target):
+                        print(f"Found {DFU_NAME} ({target.address}), would flash the {side} half with glove80_{half}.zip, took it back out of Bluetooth DFU mode")
+                        return
+                    sys.exit(f"Found {DFU_NAME} ({target.address}), would flash the {side} half, switch it off and on to take it out of Bluetooth DFU mode")
                 print(f"Found {DFU_NAME} ({target.address}), flashing the {side} half")
                 try:
                     await perform_dfu(
@@ -553,20 +626,28 @@
                 print(f"\nFlashed the {side} half")
 
 
-            async def main(halves):
-                for half in halves:
-                    if half not in SIDES:
-                        sys.exit(f"Unknown half '{half}', expected 'lh' or 'rh'")
+            async def main(halves, dry_run):
                 # Before either half leaves the split link for Bluetooth DFU mode
                 addresses = load_addresses()
                 # The right half first as the left half is the one connected to
                 # the computer
                 for half in ("rh", "lh"):
                     if half in halves:
-                        await flash(half, addresses)
+                        await flash(half, addresses, dry_run)
 
 
-            asyncio.run(main(sys.argv[1:] or ["lh", "rh"]))
+            parser = argparse.ArgumentParser(description="Flashes the Glove80's halves over Bluetooth, right half first")
+            parser.add_argument("halves", nargs="*", choices=sorted(SIDES), default=["lh", "rh"], help="defaults to both")
+            parser.add_argument("--dry-run", action="store_true", help="find and check each half, but take it back out of Bluetooth DFU mode instead of flashing it")
+            args = parser.parse_args()
+
+            try:
+                asyncio.run(main(args.halves, args.dry_run))
+            except KeyboardInterrupt:
+                if awaiting_update:
+                    print("\nInterrupted before flashing, taking the halves in Bluetooth DFU mode back out of it...")
+                    asyncio.run(leave_all_dfu_mode())
+                sys.exit(130)
           '';
     };
 }
