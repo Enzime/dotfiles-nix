@@ -222,8 +222,17 @@ self: super: {
       };
 
       # The app's launcher runs Nix's Python instead of /usr/bin/python3 and,
-      # being built in the store, finds the game folder at launch
-      patches = [ ./source-recomp/build-app-in-nix-store.patch ];
+      # being built in the store, finds the game folder at launch. The fetched
+      # patches are fixes sent upstream: drop each once upstream merges it
+      patches = [
+        ./source-recomp/build-app-in-nix-store.patch
+        # Don't shoot when a window switcher focuses the game
+        (super.fetchpatch {
+          name = "source-recomp-ignore-synthetic-clicks.patch";
+          url = "https://github.com/Enzime/source-recomp/commit/e4f0b0b6e9c5d968f3dfea1eb6641959238356b8.patch";
+          hash = "sha256-7sPljMuloo5sdOPTuPuXNqpCqFhTT+Tz8kZBfbICyfA=";
+        })
+      ];
 
       postPatch = ''
         grep -q 'MTLD3D_REV="${mtld3dRev}"' setup.sh || {
@@ -345,12 +354,11 @@ self: super: {
           inherit libd3d9metal hostLibraries steamApi;
 
           # The recompiled executable and the prepared modules it loads (the
-          # half-hour step), apart from the app so that changing the app
-          # doesn't recompile the game; only the app's build needs it. From
-          # the unpatched source: the patch only changes the app's launcher
+          # half-hour step), apart from the app so that changing the app's
+          # build doesn't recompile the game; only the app's build needs it
           portal2-native = portal2Derivation {
             pname = "portal2-native";
-            inherit (finalAttrs) src;
+            inherit (finalAttrs) src patches;
             buildPhase = ''
               runHook preBuild
               python3 tools/gameprep.py --game portal2
