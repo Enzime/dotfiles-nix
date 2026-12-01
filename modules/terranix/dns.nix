@@ -257,4 +257,12 @@ in
     inherit (config.resource.desec_rrset.TXT_enzim_ee) records;
     ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
   };
+
+  resource.desec_rrset.TXT__atproto_enzim_ee = {
+    domain = config.resource.desec_domain.enzim_ee "name";
+    subname = "_atproto";
+    type = "TXT";
+    records = [ ''"did=did:plc:qwngjnucgo52uep24ayvgcqj"'' ];
+    ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
+  };
 }
