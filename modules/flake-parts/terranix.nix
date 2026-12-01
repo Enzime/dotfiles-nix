@@ -86,19 +86,14 @@
             # Output the header as a single line
             echo '{"magic":"OpenTofu-External-Key-Provider","version":1}'
 
-            # Read the input metadata
-            INPUT=$(cat)
+            # Consume the input metadata. OpenTofu >= 1.12 sends "null" whenever the stored
+            # external_data is null, including on decryption, so it can't be used to decide
+            # whether a decryption key is needed. The key is static, so always provide both.
+            cat >/dev/null
 
             PASSPHRASE=$(clan secrets get tf-passphrase)
 
-            if [[ "$INPUT" == "null" ]]; then
-              # We don't have metadata and shouldn't output a decryption key.
-              jq -n --arg key "$PASSPHRASE" '{"keys":{"encryption_key":($key|@base64)}}'
-            else
-              # We have metadata and should output a decryption key. In our simplified case
-              # it is the same as the encryption key.
-              jq -n --arg key "$PASSPHRASE" '{"keys":{"encryption_key":($key|@base64),"decryption_key":($key|@base64)}}'
-            fi
+            jq -n --arg key "$PASSPHRASE" '{"keys":{"encryption_key":($key|@base64),"decryption_key":($key|@base64)}}'
           '';
         };
 
