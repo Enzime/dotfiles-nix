@@ -1,7 +1,13 @@
 {
   config,
+  self',
+  lib,
   ...
 }:
+
+let
+  onepasswordProviderVersion = self'.packages.tf.plugins."1password_onepassword".version;
+in
 
 {
   terraform.required_providers.gitea.source = "go-gitea/gitea";
@@ -20,6 +26,13 @@
     password_recipe = {
       length = 32;
     };
+
+    # REMOVEME when we've migrated to the 1Password provider v3 permanently
+    # v3.0.0 removed `password_recipe.letters`, so state written by v3 lacks it. v2 defaults it to
+    # `true`, sees the recipe as changed and plans a regenerated password, which leaves the hyperbot
+    # Gitea provider without credentials. Ignoring `password` on v2 plans with the current one, so
+    # the update only writes `letters = true` back into state.
+    lifecycle.ignore_changes = lib.optional (lib.versionOlder onepasswordProviderVersion "3.0.0") "password";
   };
 
   provider.gitea = [
