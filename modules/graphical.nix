@@ -34,7 +34,6 @@ in
         SUEnableAutomaticChecks = false;
         updatePolicy = 0;
 
-        alignThumbnails = true;
         # Took a lot of debugging to figure this out
         # plutil -type hideSpaceNumberLabels ~/Library/Preferences/com.lwouis.alt-tab-macos.plist
         hideSpaceNumberLabels = "true";
@@ -43,6 +42,8 @@ in
         # Only show windows from current screen
         screensToShow = 1;
         showWindowlessApps = 1;
+        previewFocusedWindow = "true";
+        menubarIcon = "3";
         # Don't override the shortcut until we're running Nixpkgs that supports
         # writing binary data
         # https://github.com/NixOS/nixpkgs/pull/518660
@@ -66,7 +67,7 @@ in
             null;
         startAtLogin = "false";
 
-        blacklist = lib.generators.toJSON { } [
+        exceptions = lib.generators.toJSON { } [
           {
             "bundleIdentifier" = "com.apple.finder";
             "hide" = "2";
