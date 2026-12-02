@@ -1,14 +1,10 @@
 {
   config,
   self',
-  inputs',
   lib,
   ...
 }:
 
-let
-  clan = inputs'.clan-core.packages.clan-cli;
-in
 {
   terraform.backend.s3 = {
     endpoints.s3 = "https://s3.us-west-001.backblazeb2.com";
@@ -75,21 +71,6 @@ in
     category = "login";
     username = config.resource.tailscale_oauth_client.terraform "id";
     password = config.resource.tailscale_oauth_client.terraform "key";
-  };
-
-  resource.tailscale_tailnet_key.terraform = {
-    description = "Terraform";
-    expiry = 7776000; # 90 days
-    reusable = true;
-    preauthorized = true;
-    recreate_if_invalid = "always";
-
-    # We hardcode the machine as `sigma` as we don't have access to
-    # `hostname` however any machine would work as this is shared
-    # between all machines.
-    provisioner.local-exec = {
-      command = "echo '${config.resource.tailscale_tailnet_key.terraform "key"}' | ${lib.getExe clan} vars set --debug sigma tailscale/auth-key";
-    };
   };
 
   resource.tls_private_key.ssh_deploy_key = {

@@ -76,8 +76,6 @@
         ];
       };
 
-      services.tailscale.authKeyFile = config.clan.core.vars.generators.tailscale.files.auth-key.path;
-
       services.syncthing.dataDir = "/persist${config.users.users.${user}.home}/Sync";
 
       image.modules.iso-installer = {

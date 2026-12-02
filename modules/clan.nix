@@ -54,18 +54,7 @@ let
     };
 in
 {
-  nixosModule =
-    { options, lib, ... }:
-    {
-      imports = [ shared ];
-
-      config = lib.optionalAttrs (options ? clan) {
-        clan.core.vars.generators.tailscale = {
-          share = true;
-          prompts.auth-key.persist = true;
-        };
-      };
-    };
+  nixosModule = shared;
 
   darwinModule = shared;
 }

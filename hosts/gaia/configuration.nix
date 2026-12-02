@@ -1,10 +1,19 @@
 {
+  options,
+  config,
   lib,
   ...
 }:
 
 {
-  imports = [ ./hardware-configuration.nix ];
+  imports = [
+    ./hardware-configuration.nix
+    {
+      config = lib.optionalAttrs (options ? clan) {
+        clan.core.vars.generators.tailscale.prompts.auth-key.persist = true;
+      };
+    }
+  ];
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
@@ -13,6 +22,7 @@
 
   services.openssh.openFirewall = lib.mkForce false;
 
+  services.tailscale.authKeyFile = config.clan.core.vars.generators.tailscale.files.auth-key.path;
   services.tailscale.extraUpFlags = [ "--advertise-tags=tag:gaia" ];
 
   zramSwap.enable = true;

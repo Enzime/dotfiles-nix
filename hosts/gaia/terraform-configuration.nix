@@ -76,6 +76,21 @@ in
     };
   };
 
+  # Tagged because keys created through an OAuth client are tailnet-owned. Only gaia uses an auth
+  # key; user-owned machines like sigma log in interactively instead.
+  resource.tailscale_tailnet_key.${hostname} = {
+    description = hostname;
+    expiry = 7776000; # 90 days
+    reusable = true;
+    preauthorized = true;
+    recreate_if_invalid = "always";
+    tags = [ "tag:${hostname}" ];
+
+    provisioner.local-exec = {
+      command = "echo '${lib.tf.ref "self.key"}' | ${lib.getExe clan} vars set --debug ${hostname} tailscale/auth-key";
+    };
+  };
+
   # WORKAROUND: Append `true` to `.bashrc` as `ssh-copy-id` can't handle
   # when `ssh user@host exit` returns a non-zero exit code which occurs
   # when `bash` is your login shell and the last command in `.bashrc`
@@ -85,7 +100,7 @@ in
       instance_id = config.resource.vultr_instance.${hostname} "id";
     };
     depends_on = [
-      "tailscale_tailnet_key.terraform"
+      "tailscale_tailnet_key.${hostname}"
       "tailscale_oauth_client.hoopsnake-${hostname}"
     ];
     provisioner.local-exec = {
