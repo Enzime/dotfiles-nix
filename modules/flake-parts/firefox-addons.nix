@@ -23,10 +23,10 @@
               {
                 masked-email-manager = buildFirefoxXpiAddon {
                   pname = "masked-email-manager";
-                  version = "1.7.2";
+                  version = "1.8.0";
                   addonId = "{c48d361c-1173-11ee-be56-0242ac120002}";
-                  url = "https://addons.mozilla.org/firefox/downloads/file/4585287/masked_email_manager-1.7.2.xpi";
-                  sha256 = "sha256-UBcHS4ackk1RpWTRAyj8SB2VYe4hVIfive23hN/hd1I=";
+                  url = "https://addons.mozilla.org/firefox/downloads/file/5232077/masked_email_manager-1.8.0.xpi";
+                  sha256 = "sha256-po+jx0JYjGKvBMZmK96n8Nfkmxw9XC3H/ai2jINf6dc=";
                   meta = { };
                 };
 
