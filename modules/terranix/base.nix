@@ -47,7 +47,9 @@
   terraform.required_providers.tailscale.source = "tailscale/tailscale";
   terraform.required_providers.tls.source = "hashicorp/tls";
 
-  provider.onepassword.account = "my.1password.com";
+  # v3 authenticates through the 1Password desktop app's SDK integration and takes the account
+  # name (shown at the top of the app's sidebar) or ID rather than the sign-in address.
+  provider.onepassword.account = "Our Family";
 
   data.onepassword_item.tailscale-oauth-client = {
     vault = "r3fgka56ukyvdslqp3jxc37e3q";
