@@ -7,13 +7,12 @@
 {
   config,
   self',
-  inputs',
   lib,
   ...
 }:
 
 let
-  clan = inputs'.clan-core.packages.clan-cli;
+  clan = self'.packages.clan-cli;
 in
 {
   terraform.required_providers.vultr.source = "vultr/vultr";

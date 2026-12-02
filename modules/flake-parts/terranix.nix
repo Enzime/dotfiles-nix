@@ -69,7 +69,7 @@
           name = "get-clan-secret";
           runtimeInputs = builtins.attrValues {
             inherit (pkgs) jq;
-            inherit (inputs'.clan-core.packages) clan-cli;
+            inherit (self'.packages) clan-cli;
           };
           text = ''
             jq -n --arg secret "$(clan secrets get "$1")" '{"secret":$secret}'
@@ -80,7 +80,7 @@
           name = "opentofu-external-key-provider";
           runtimeInputs = builtins.attrValues {
             inherit (pkgs) jq;
-            inherit (inputs'.clan-core.packages) clan-cli;
+            inherit (self'.packages) clan-cli;
           };
           text = ''
             # Output the header as a single line

@@ -1,13 +1,13 @@
 { host, hostname, ... }:
 {
   config,
-  inputs',
+  self',
   lib,
   ...
 }:
 
 let
-  clan = inputs'.clan-core.packages.clan-cli;
+  clan = self'.packages.clan-cli;
 in
 {
   resource.tailscale_oauth_client."hoopsnake-${hostname}" = {

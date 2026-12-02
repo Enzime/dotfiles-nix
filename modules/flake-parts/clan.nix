@@ -13,6 +13,13 @@
             excludes = [ "*_test.py" ];
             hash = "sha256-HjI086paqMc64LYOqOB5AwqyrVsu92GULDeR4doniEE=";
           })
+          (pkgs.fetchpatch {
+            name = "keep-user-terminal-for-sops.patch";
+            url = "https://git.clan.lol/clan/clan-core/commit/4b31e14f98aca1ac9175ba70d0d774e723e4f458.patch";
+            relative = "pkgs/clan-cli";
+            excludes = [ "*_test.py" ];
+            hash = "sha256-fHIZhTOIE5NRlfzsXZkrIbDzBln1K0macSUVt7VWPo4=";
+          })
         ];
       });
     };
