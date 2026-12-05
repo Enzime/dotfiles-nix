@@ -90,6 +90,7 @@
       '';
 
       security.pam.services.sudo_local.touchIdAuth = true;
+      security.pam.services.sudo_local.reattach = true;
 
       # WORKAROUND: Using Override Local DNS with tailscaled on macOS leads to
       # DNS not working for a long time after reconnecting to the internet.
