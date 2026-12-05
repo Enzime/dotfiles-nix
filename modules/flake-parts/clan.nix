@@ -1,4 +1,9 @@
-{ self, inputs, ... }:
+{
+  self,
+  inputs,
+  keys,
+  ...
+}:
 {
   perSystem =
     { inputs', pkgs, ... }:
@@ -45,6 +50,9 @@
     pkgsForSystem = system: inputs.nixpkgs.legacyPackages.${system};
 
     secrets.age.plugins = [ "age-plugin-1p" ];
+    vars.settings.secretStore = "age";
+    vars.settings.age.externalStore = true;
+    vars.settings.recipients.default = [ keys.users.enzime ];
 
     machines = builtins.mapAttrs (hostname: configuration: {
       imports = configuration._module.args.modules;

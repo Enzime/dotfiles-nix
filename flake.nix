@@ -101,6 +101,7 @@
         inherit inputs;
         specialArgs = {
           self-lib = (import ./lib.nix) { inherit (inputs.nixpkgs) lib; };
+          keys = import ./keys.nix;
         };
       }
       {
