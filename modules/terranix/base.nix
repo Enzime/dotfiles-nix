@@ -25,9 +25,10 @@
   };
 
   terraform.encryption = {
-    key_provider.external.passphrase = {
-      command = [ (lib.getExe self'.packages.provide-tf-passphrase) ];
-    };
+    key_provider.external.passphrase.command = [
+      (lib.getExe self'.packages.provide-tf-passphrase)
+      "op://r3fgka56ukyvdslqp3jxc37e3q/kiom34wo2fhb22trdl63nyvsxm/password"
+    ];
 
     key_provider.pbkdf2.state_encryption_password = {
       chain = lib.tf.ref "key_provider.external.passphrase";

@@ -52,8 +52,8 @@
         packages.tg = pkgs.writeShellApplication {
           name = "tg";
           text = ''
-            AWS_ACCESS_KEY_ID=$(clan secrets get b2-key-id)
-            AWS_SECRET_ACCESS_KEY=$(clan secrets get b2-application-key)
+            AWS_ACCESS_KEY_ID=$(op read --no-newline op://r3fgka56ukyvdslqp3jxc37e3q/vmbwyxt3zk3krbvc5k6dhpxajq/username)
+            AWS_SECRET_ACCESS_KEY=$(op read --no-newline op://r3fgka56ukyvdslqp3jxc37e3q/vmbwyxt3zk3krbvc5k6dhpxajq/credential)
             AWS_REQUEST_CHECKSUM_CALCULATION=when_required
             AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
             TG_BACKEND_BOOTSTRAP=true
@@ -68,23 +68,9 @@
           '';
         };
 
-        packages.get-clan-secret = pkgs.writeShellApplication {
-          name = "get-clan-secret";
-          runtimeInputs = builtins.attrValues {
-            inherit (pkgs) jq;
-            inherit (self'.packages) clan-cli;
-          };
-          text = ''
-            jq -n --arg secret "$(clan secrets get "$1")" '{"secret":$secret}'
-          '';
-        };
-
         packages.provide-tf-passphrase = pkgs.writeShellApplication {
           name = "opentofu-external-key-provider";
-          runtimeInputs = builtins.attrValues {
-            inherit (pkgs) jq;
-            inherit (self'.packages) clan-cli;
-          };
+          runtimeInputs = [ pkgs.jq ];
           text = ''
             # Output the header as a single line
             echo '{"magic":"OpenTofu-External-Key-Provider","version":1}'
@@ -94,7 +80,7 @@
             # whether a decryption key is needed. The key is static, so always provide both.
             cat >/dev/null
 
-            PASSPHRASE=$(clan secrets get tf-passphrase)
+            PASSPHRASE=$(op read --no-newline "$1")
 
             jq -n --arg key "$PASSPHRASE" '{"keys":{"encryption_key":($key|@base64),"decryption_key":($key|@base64)}}'
           '';

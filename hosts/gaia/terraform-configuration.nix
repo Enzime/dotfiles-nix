@@ -17,14 +17,12 @@ in
 {
   terraform.required_providers.vultr.source = "vultr/vultr";
 
-  data.external.vultr-api-key = {
-    program = [
-      (lib.getExe self'.packages.get-clan-secret)
-      "vultr-api-key"
-    ];
+  data.onepassword_item.vultr = {
+    vault = "r3fgka56ukyvdslqp3jxc37e3q";
+    uuid = "opx77xjtmxbnrht6k46q5fegsy";
   };
 
-  provider.vultr.api_key = config.data.external.vultr-api-key "result.secret";
+  provider.vultr.api_key = config.data.onepassword_item.vultr "credential";
 
   resource.vultr_ssh_key.enzime = {
     name = "Enzime";

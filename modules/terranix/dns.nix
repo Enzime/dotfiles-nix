@@ -1,6 +1,5 @@
 {
   config,
-  self',
   lib,
   ...
 }:
@@ -26,14 +25,12 @@ in
 {
   terraform.required_providers.desec.source = "Valodim/desec";
 
-  data.external.desec-api-key = {
-    program = [
-      (lib.getExe self'.packages.get-clan-secret)
-      "desec-api-key"
-    ];
+  data.onepassword_item.desec = {
+    vault = "r3fgka56ukyvdslqp3jxc37e3q";
+    uuid = "hcuaemkdyanl3elt4a4u6aundq";
   };
 
-  provider.desec.api_token = config.data.external.desec-api-key "result.secret";
+  provider.desec.api_token = config.data.onepassword_item.desec "credential";
 
   resource.desec_domain.enzim_ee = {
     name = "enzim.ee";
