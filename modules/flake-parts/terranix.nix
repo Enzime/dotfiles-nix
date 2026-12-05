@@ -57,9 +57,12 @@
             AWS_REQUEST_CHECKSUM_CALCULATION=when_required
             AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
             TG_BACKEND_BOOTSTRAP=true
+            # Pin the flake's OpenTofu (built with the providers the config needs) instead of
+            # whichever `tofu` is first on PATH, e.g. a devshell that hasn't been reloaded yet
+            TG_TF_PATH=${lib.getExe self'.packages.tf}
             export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
             export AWS_REQUEST_CHECKSUM_CALCULATION AWS_RESPONSE_CHECKSUM_VALIDATION
-            export TG_BACKEND_BOOTSTRAP
+            export TG_BACKEND_BOOTSTRAP TG_TF_PATH
 
             exec ${lib.getExe pkgs.terragrunt} "$@"
           '';
@@ -99,10 +102,7 @@
 
         packages.tf-init = pkgs.writeShellApplication {
           name = "tf-init";
-          runtimeInputs = [
-            self'.packages.tf
-            self'.packages.tg
-          ];
+          runtimeInputs = [ self'.packages.tg ];
           text =
             let
               inherit (self'.packages.tg.meta) mainProgram;
@@ -118,10 +118,7 @@
 
         packages.tf-apply = pkgs.writeShellApplication {
           name = "tf-apply";
-          runtimeInputs = [
-            self'.packages.tf
-            self'.packages.tg
-          ];
+          runtimeInputs = [ self'.packages.tg ];
           text =
             let
               inherit (self'.packages.tg.meta) mainProgram;
@@ -145,10 +142,7 @@
 
         packages.tf-destroy = pkgs.writeShellApplication {
           name = "tf-destroy";
-          runtimeInputs = [
-            self'.packages.tf
-            self'.packages.tg
-          ];
+          runtimeInputs = [ self'.packages.tg ];
           text =
             let
               inherit (self'.packages.tg.meta) mainProgram;
