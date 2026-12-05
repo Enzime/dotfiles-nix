@@ -39,7 +39,8 @@
   inputs.nix-index-database.url = "github:nix-community/nix-index-database";
   inputs.nix-index-database.inputs.nixpkgs.follows = "nixpkgs";
 
-  inputs.clan-core.url = "git+https://git.clan.lol/clan/clan-core?shallow=1";
+  # REMOVEME when https://git.clan.lol/clan/clan-core/src/branch/push-uwqnnmnkonrs is merged
+  inputs.clan-core.url = "git+https://git.clan.lol/clan/clan-core?shallow=1&ref=push-uwqnnmnkonrs";
   inputs.clan-core.inputs.disko.follows = "disko";
   inputs.clan-core.inputs.flake-parts.follows = "flake-parts";
   inputs.clan-core.inputs.nixpkgs.follows = "nixpkgs";

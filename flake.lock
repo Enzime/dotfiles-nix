@@ -59,15 +59,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1795431955,
-        "narHash": "sha256-L3OzvKFMc8UQbrZhyQjRpOD56JmZH1W+d3RyB6qLdYc=",
-        "ref": "refs/heads/main",
-        "rev": "78d5de23bd56b72b9766673e3b78d64fc852cf30",
+        "lastModified": 1796457729,
+        "narHash": "sha256-avEFacU5ILelIHMj0fv2thoQIFOL7Fj5UFH4xrBuwiU=",
+        "ref": "push-uwqnnmnkonrs",
+        "rev": "13b5fb43239bb5ed48cacf2c04f6b30fc92d395a",
         "shallow": true,
         "type": "git",
         "url": "https://git.clan.lol/clan/clan-core"
       },
       "original": {
+        "ref": "push-uwqnnmnkonrs",
         "shallow": true,
         "type": "git",
         "url": "https://git.clan.lol/clan/clan-core"
