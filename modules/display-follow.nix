@@ -29,36 +29,47 @@
         false;
     };
 
-  homeModule = {
-    # Reloaded on change, no restart needed
-    xdg.configFile."display-follow/config.json".text = builtins.toJSON {
-      # Turn off the last display too, leaving the Mac with no display while
-      # both Dells show other inputs
-      allowNoDisplays = true;
-      monitors = [
-        # Right monitor, on the built-in HDMI port
-        {
-          name = "DELL S2721DGF";
-          vendor = 4268;
-          model = 16858;
-          serial = 1262965324;
-          # HDMI-1
-          macInput = 17;
-          action = "disable";
-        }
-        # Left monitor, on a Cable Matters USB-C to HDMI adapter, as DDC
-        # through a UGREEN CM565 jams after the Mac turns the display back on
-        # while the monitor shows another input
-        {
-          name = "DELL S2721DGF";
-          vendor = 4268;
-          model = 16859;
-          serial = 1262967116;
-          # HDMI-2
-          macInput = 18;
-          action = "disable";
-        }
-      ];
+  homeModule =
+    { pkgs, lib, ... }:
+    let
+      # Both Dells have the same name, so tell `lan-mouse-follow` which one it is
+      lanMouseFollow = side: {
+        onAway = "${lib.getExe pkgs.lan-mouse-follow} ${side}";
+        onBack = "${lib.getExe pkgs.lan-mouse-follow} ${side}";
+      };
+    in
+    {
+      # Reloaded on change, no restart needed
+      xdg.configFile."display-follow/config.json".text = builtins.toJSON {
+        # Turn off the last display too, leaving the Mac with no display while
+        # both Dells show other inputs
+        allowNoDisplays = true;
+        monitors = [
+          # Right monitor, on the built-in HDMI port
+          {
+            name = "DELL S2721DGF";
+            vendor = 4268;
+            model = 16858;
+            serial = 1262965324;
+            # HDMI-1
+            macInput = 17;
+            action = "disable";
+            inherit (lanMouseFollow "right") onAway onBack;
+          }
+          # Left monitor, on a Cable Matters USB-C to HDMI adapter, as DDC
+          # through a UGREEN CM565 jams after the Mac turns the display back on
+          # while the monitor shows another input
+          {
+            name = "DELL S2721DGF";
+            vendor = 4268;
+            model = 16859;
+            serial = 1262967116;
+            # HDMI-2
+            macInput = 18;
+            action = "disable";
+            inherit (lanMouseFollow "left") onAway onBack;
+          }
+        ];
+      };
     };
-  };
 }

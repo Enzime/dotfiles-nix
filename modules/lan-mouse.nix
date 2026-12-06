@@ -8,7 +8,8 @@ let
         # fixed Tailscale address. Windows on phi will be a separate tailnet node so its
         # Tailscale address has to be added here once it has joined
         ips = [ "100.102.87.29" ];
-        # phi's screens are to the right of hyperion's
+        # Until `lan-mouse-follow` moves phi to whichever side has no Dell
+        # showing hyperion, see modules/display-follow.nix
         position = "right";
         activate_on_startup = true;
       }
@@ -31,10 +32,17 @@ let
 in
 {
   darwinModule =
-    { pkgs, lib, ... }:
+    {
+      config,
+      user,
+      pkgs,
+      lib,
+      ...
+    }:
     {
       # `daemon` doesn't prompt for Accessibility and Input Monitoring, they have
-      # to be granted manually in System Settings
+      # to be granted manually in System Settings. macOS grants them to the first
+      # program launchd starts, so this has to be Lan Mouse rather than a script
       launchd.user.agents.lan-mouse = {
         # nix-darwin starts the agent before Home Manager links `~/.config/lan-mouse/config.toml`
         # and Lan Mouse creates an empty one if it's missing, which Home Manager then refuses
@@ -44,6 +52,21 @@ in
         } daemon";
         serviceConfig.RunAtLoad = true;
         serviceConfig.KeepAlive = true;
+      };
+
+      # Lan Mouse starts with phi at the position in its config, so whenever it
+      # (re)creates its socket, put phi back where display-follow's hooks last put it
+      launchd.user.agents.lan-mouse-follow = {
+        command = "${pkgs.writeShellScript "lan-mouse-follow-on-start" ''
+          until ${lib.getExe pkgs.lan-mouse} cli list > /dev/null; do
+            sleep 1
+          done
+          exec ${lib.getExe pkgs.lan-mouse-follow}
+        ''}";
+        serviceConfig.WatchPaths = [
+          "${config.users.users.${user}.home}/Library/Caches/lan-mouse-socket.sock"
+        ];
+        serviceConfig.RunAtLoad = true;
       };
     };
 
