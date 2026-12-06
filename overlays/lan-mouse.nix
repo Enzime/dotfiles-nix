@@ -22,6 +22,17 @@ self: super: {
           url = "https://github.com/Enzime/lan-mouse/commit/3d3471dff0f01155a5258f27ee928cea172e8580.patch";
           hash = "sha256-gYIu6uBmrYoQSoMXDohokjV36y1+MTT9OBvONGUOj78=";
         })
+        # Scrolling from macOS comes out inverted on the other computer
+        (super.fetchpatch {
+          name = "macos-correct-scroll-direction-for-remote-clients.patch";
+          url = "https://github.com/feschber/lan-mouse/commit/fb7a77a2a78d4eb3fc21a991c66c85aea561679f.patch";
+          hash = "sha256-RNqVaXLBWsUawi/oMs6KAhIbfUAHxVvqWYiEnLu5yl8=";
+        })
+        (super.fetchpatch {
+          name = "macos-respect-natural-scrolling.patch";
+          url = "https://github.com/feschber/lan-mouse/commit/cf22560fad2eda18b7a3cba4d4e4e3be8cf83fe0.patch";
+          hash = "sha256-GSEFf0PBAvU2PgwO0vJ0hOy9AAi8Q8pN/KBr3ppbAnw=";
+        })
       ];
     in
     {
