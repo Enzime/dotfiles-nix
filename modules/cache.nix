@@ -6,14 +6,12 @@ let
         "https://enzime.cachix.org"
         "https://cache.clan.lol?priority=42"
       ];
-      nix.settings.trusted-public-keys = builtins.attrValues (
-        {
-          inherit (keys.signing) aether chi-linux-builder echo;
+      nix.settings.trusted-public-keys = builtins.attrValues {
+        inherit (keys.signing) aether chi-linux-builder echo;
 
-          "enzime.cachix.org" = keys.signing."enzime.cachix.org";
-        }
-        // keys.signing.clan
-      );
+        "enzime.cachix.org" = keys.signing."enzime.cachix.org";
+        "cache.clan.lol" = keys.signing."cache.clan.lol";
+      };
     };
 in
 {
