@@ -33,6 +33,14 @@ self: super: {
           url = "https://github.com/feschber/lan-mouse/commit/cf22560fad2eda18b7a3cba4d4e4e3be8cf83fe0.patch";
           hash = "sha256-GSEFf0PBAvU2PgwO0vJ0hOy9AAi8Q8pN/KBr3ppbAnw=";
         })
+        # Lan Mouse only ever grows its display bounds, so once a display turns off
+        # the edge facing phi can be out of the cursor's reach
+        # https://github.com/feschber/lan-mouse/pull/487
+        (super.fetchpatch {
+          name = "macos-refresh-display-bounds-on-hotplug.patch";
+          url = "https://github.com/feschber/lan-mouse/commit/65c4cd11b86859af317de95af3bda41791c8574a.patch";
+          hash = "sha256-LRNnIqKPVj449K/dSp+2KJekqqgF/3EofQBtKX7b9Ig=";
+        })
       ];
     in
     {
