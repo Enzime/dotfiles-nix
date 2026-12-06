@@ -11,6 +11,15 @@ self: super: {
       hash = "sha256-joa4X3xrnhKgZU6ScMsAEKD/19+FwKKFQKxJvFC4dOg=";
     };
 
+    patches = [
+      # Lets the last display turn off too, so both Dells can show other inputs
+      (super.fetchpatch {
+        name = "allow-turning-off-the-last-display.patch";
+        url = "https://github.com/Enzime/mac-display-input-follow/commit/e30e51c7455c25ca10a98795de60b5759b237672.patch";
+        hash = "sha256-SjKzoAQa911qB/IHUU93tmm3rLRI3ZfSX71GpV5cKGA=";
+      })
+    ];
+
     nativeBuildInputs = [ super.swift ];
 
     doCheck = true;

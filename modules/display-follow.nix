@@ -1,8 +1,4 @@
 {
-  # KNOWN ISSUE: when both Dells switch away, one stays on, as display-follow
-  #              never turns off the last active display and BetterDisplay
-  #              keeps the built-in display off while an external one is
-  #              connected
   darwinModule =
     {
       config,
@@ -25,11 +21,20 @@
           StandardErrorPath = "${config.users.users.${user}.home}/Library/Logs/display-follow.log";
         };
       };
+
+      # BetterDisplay's "Auto-connect all displays when no connected displays
+      # left" turns every display back on after display-follow turns off the
+      # last one. A running BetterDisplay picks up the change straight away
+      system.defaults.CustomUserPreferences."pro.betterdisplay.BetterDisplay".connectAllOnNoneLeft =
+        false;
     };
 
   homeModule = {
     # Reloaded on change, no restart needed
     xdg.configFile."display-follow/config.json".text = builtins.toJSON {
+      # Turn off the last display too, leaving the Mac with no display while
+      # both Dells show other inputs
+      allowNoDisplays = true;
       monitors = [
         # Right monitor, on the built-in HDMI port
         {
