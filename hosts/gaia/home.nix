@@ -1,7 +1,7 @@
 {
   wayland.windowManager.sway.config.workspaceOutputAssign = [
     {
-      workspace = "101";
+      workspace = "1";
       output = "VGA-1";
     }
   ];

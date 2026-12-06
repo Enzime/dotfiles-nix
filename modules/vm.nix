@@ -34,14 +34,14 @@
 
                   xsession.windowManager.i3.config.workspaceOutputAssign = lib.mkVMOverride [
                     {
-                      workspace = "101";
+                      workspace = "1";
                       output = "Virtual-1";
                     }
                   ];
 
                   wayland.windowManager.sway.config.workspaceOutputAssign = lib.mkVMOverride [
                     {
-                      workspace = "101";
+                      workspace = "1";
                       output = "Virtual-1";
                     }
                   ];
