@@ -41,6 +41,19 @@ self: super: {
           url = "https://github.com/feschber/lan-mouse/commit/65c4cd11b86859af317de95af3bda41791c8574a.patch";
           hash = "sha256-LRNnIqKPVj449K/dSp+2KJekqqgF/3EofQBtKX7b9Ig=";
         })
+        # With both Dells showing phi, macOS keeps only a virtual stand-in display, so
+        # a cursor coming back from phi would vanish. Keep it on phi instead, or pass
+        # it on to a computer on the Mac's other side
+        (super.fetchpatch {
+          name = "macos-detect-stand-in-display.patch";
+          url = "https://github.com/Enzime/lan-mouse/commit/28e5fb68ad2771e01c5c1cf08c7013dc74e0a29a.patch";
+          hash = "sha256-lZKffFhpg0gXUo5q8bOEwcmxLAru7rOEGViuwKvf3tE=";
+        })
+        (super.fetchpatch {
+          name = "keep-cursor-without-visible-display.patch";
+          url = "https://github.com/Enzime/lan-mouse/commit/1fd2112f203cfa824c038eda37d7923a63eaee56.patch";
+          hash = "sha256-Up0Bisc2xjSKDq4kTCrOEukltrs0VF6nR8f7BzoKAwE=";
+        })
       ];
     in
     {
