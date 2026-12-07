@@ -15,14 +15,36 @@ in
     {
       imports = [ shared ];
 
-      environment.systemPackages = builtins.attrValues { inherit (pkgs) alt-tab-macos raycast utm; };
+      environment.systemPackages = builtins.attrValues {
+        inherit (pkgs)
+          alt-tab-macos
+          raycast
+          scroll-reverser
+          utm
+          ;
+      };
 
       launchd.user.agents.raycast = {
         command = ''"/Applications/Nix Apps/Raycast.app/Contents/MacOS/Raycast"'';
         serviceConfig.RunAtLoad = true;
       };
 
+      # Keeps remapping the keyboards, but has to leave the mice alone ("Modify events" off
+      # for 13991:43143, 13991:43144, 1133:45088 and 1133:45121) so Scroll Reverser sees
+      # which mouse is scrolling instead of Karabiner's virtual one
       services.karabiner-elements.enable = true;
+
+      # Reverses the mice's wheel while Natural Scrolling stays on for the trackpad. Its
+      # settings are left to its own UI
+      launchd.user.agents.scroll-reverser = {
+        command = ''"/Applications/Nix Apps/Scroll Reverser.app/Contents/MacOS/Scroll Reverser"'';
+        serviceConfig.RunAtLoad = true;
+      };
+
+      system.defaults.CustomUserPreferences."com.pilotmoon.scroll-reverser" = {
+        SUAutomaticallyUpdate = false;
+        SUEnableAutomaticChecks = false;
+      };
 
       launchd.user.agents.alt-tab = {
         command = ''"/Applications/Nix Apps/AltTab.app/Contents/MacOS/AltTab"'';
