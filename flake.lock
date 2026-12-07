@@ -257,16 +257,15 @@
         ]
       },
       "locked": {
-        "lastModified": 1796526234,
-        "narHash": "sha256-/jfcGAOq7zeX7szrWqippAS93FqcckUQmqtsy9lZ72c=",
+        "lastModified": 1796567483,
+        "narHash": "sha256-zqz/2Dspj18m/LG0DoSJGMe4l3L/1gjFVMmARCTn0aI=",
         "owner": "boinkor-net",
         "repo": "hoopsnake",
-        "rev": "be91deb0017893b1489ee1ea102409d8c160b7ea",
+        "rev": "58bcf4fd1c8b1893912324eb6afa0d947b438fa3",
         "type": "github"
       },
       "original": {
         "owner": "boinkor-net",
-        "ref": "pull/136/merge",
         "repo": "hoopsnake",
         "type": "github"
       }
