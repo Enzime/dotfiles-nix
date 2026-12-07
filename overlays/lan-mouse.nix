@@ -10,6 +10,18 @@ self: super: {
           url = "https://github.com/Enzime/lan-mouse/commit/665689968b7564b92973a0c9d3f9ec7580c5df4b.patch";
           hash = "sha256-G3ueF3V0wIbQEsP64C40+b8cH/0+SpUC/bNgQwMLQt8=";
         })
+        # With every monitor unplugged or showing another input there is nothing to show
+        # the cursor on, so report emulation as disabled and the Mac keeps its cursor
+        (super.fetchpatch {
+          name = "tell-peers-immediately-when-emulation-is-enabled-or-disabled.patch";
+          url = "https://github.com/Enzime/lan-mouse/commit/b752bc724cf193f6db9c620ce6519b6509b17520.patch";
+          hash = "sha256-0E/NUnv9c1Gg+gBUl/IzhTw+gjCZvmt9hBoTmcZiCS4=";
+        })
+        (super.fetchpatch {
+          name = "wlroots-report-emulation-disabled-while-there-are-no-outputs.patch";
+          url = "https://github.com/Enzime/lan-mouse/commit/3d3471dff0f01155a5258f27ee928cea172e8580.patch";
+          hash = "sha256-gYIu6uBmrYoQSoMXDohokjV36y1+MTT9OBvONGUOj78=";
+        })
       ];
     in
     {
