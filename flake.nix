@@ -65,7 +65,6 @@
   inputs.llm-agents.inputs.flake-parts.follows = "flake-parts";
   inputs.llm-agents.inputs.nixpkgs.follows = "nixpkgs";
   inputs.llm-agents.inputs.systems.follows = "systems";
-  inputs.llm-agents.inputs.treefmt-nix.follows = "treefmt-nix";
 
   inputs.claude-code-sandbox.url = "github:neko-kai/claude-code-sandbox";
   inputs.claude-code-sandbox.inputs.nixpkgs.follows = "nixpkgs";
