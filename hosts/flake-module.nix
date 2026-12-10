@@ -70,7 +70,6 @@ in
         inherit (modules)
           hoopsnake
           impermanence
-          readeck
           reflector
           vncserver
           ;
