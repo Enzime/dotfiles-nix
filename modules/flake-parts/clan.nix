@@ -81,7 +81,7 @@
           input = "clan-core";
         };
         roles.server.tags.all = { };
-        roles.client.tags.all = { };
+        roles.server.settings.certificate.enable = false;
       };
 
       root-password = {
