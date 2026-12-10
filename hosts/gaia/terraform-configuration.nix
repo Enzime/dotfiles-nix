@@ -52,6 +52,7 @@ in
       (config.resource.vultr_ssh_key.enzime "id")
     ];
     backups = "disabled";
+    lifecycle.ignore_changes = [ "ssh_key_ids" ];
   };
 
   resource.tailscale_oauth_client."hoopsnake-${hostname}" = {
