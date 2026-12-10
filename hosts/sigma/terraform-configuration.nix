@@ -10,29 +10,7 @@ let
   clan = self'.packages.clan-cli;
 in
 {
-  resource.tailscale_oauth_client."hoopsnake-${hostname}" = {
-    description = "Hoopsnake on ${hostname}";
-    scopes = [
-      "auth_keys"
-      "devices:core"
-    ];
-    tags = [ "tag:initrd" ];
-
-    provisioner.local-exec = {
-      command = ''
-        set -ex
-
-        echo '${lib.tf.ref "self.id"}' | ${lib.getExe clan} vars set --debug ${hostname} hoopsnake/tailscale-client-id
-
-        echo '${lib.tf.ref "self.key"}' | ${lib.getExe clan} vars set --debug ${hostname} hoopsnake/tailscale-client-secret
-      '';
-    };
-  };
-
   resource.null_resource."install-${hostname}" = {
-    depends_on = [
-      "tailscale_oauth_client.hoopsnake-${hostname}"
-    ];
     provisioner.local-exec = {
       command =
         let
