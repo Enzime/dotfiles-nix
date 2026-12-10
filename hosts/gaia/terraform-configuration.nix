@@ -29,11 +29,6 @@ in
     ssh_key = keys.users.enzime;
   };
 
-  resource.vultr_ssh_key.terraform = {
-    name = "Terraform";
-    ssh_key = lib.tf.ref "trimspace(tls_private_key.ssh_deploy_key.public_key_openssh)";
-  };
-
   data.vultr_os.debian = {
     filter = {
       name = "name";
@@ -47,10 +42,7 @@ in
     plan = "vc2-2c-4gb";
     os_id = config.data.vultr_os.debian "id";
     enable_ipv6 = true;
-    ssh_key_ids = [
-      (config.resource.vultr_ssh_key.terraform "id")
-      (config.resource.vultr_ssh_key.enzime "id")
-    ];
+    ssh_key_ids = [ (config.resource.vultr_ssh_key.enzime "id") ];
     backups = "disabled";
     lifecycle.ignore_changes = [ "ssh_key_ids" ];
   };
@@ -105,28 +97,26 @@ in
       command =
         let
           targetHost = "root@${config.resource.vultr_instance.${hostname} "main_ip"}";
-          sshKey = config.resource.local_sensitive_file.ssh_deploy_key "filename";
         in
         ''
           set -ex
 
-          until ssh -o IdentitiesOnly=yes -i '${sshKey}' -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new ${targetHost} exit 0; do
+          until ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new ${targetHost} exit 0; do
             sleep 5
           done
 
-          if ! ssh -o IdentitiesOnly=yes -i '${sshKey}' ${targetHost} exit; then
-            ssh -o IdentitiesOnly=yes -i '${sshKey}' ${targetHost} "echo true >> ~/.bashrc"
+          if ! ssh ${targetHost} exit; then
+            ssh ${targetHost} "echo true >> ~/.bashrc"
           fi
 
           # assert that it worked!
-          ssh -o IdentitiesOnly=yes -i '${sshKey}' ${targetHost} exit
+          ssh ${targetHost} exit
 
           # Remove this section when `clan machines install --update-hardware-config nixos-facter`
           # supports writing to `hosts/<host>/facter.json`
           ${lib.getExe clan} machines install ${hostname} \
             --update-hardware-config nixos-facter \
             --target-host ${targetHost} \
-            -i '${config.resource.local_sensitive_file.ssh_deploy_key "filename"}' \
             --phases kexec \
             --yes --debug
 
@@ -138,7 +128,6 @@ in
           ${lib.getExe clan} machines install ${hostname} \
             --target-host ${targetHost} \
             --build-on remote \
-            -i '${config.resource.local_sensitive_file.ssh_deploy_key "filename"}' \
             --phases disko,install,reboot \
             --yes --debug
         '';

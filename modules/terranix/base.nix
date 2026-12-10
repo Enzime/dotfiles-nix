@@ -75,14 +75,4 @@
     username = config.resource.tailscale_oauth_client.terraform "id";
     password = config.resource.tailscale_oauth_client.terraform "key";
   };
-
-  resource.tls_private_key.ssh_deploy_key = {
-    algorithm = "ED25519";
-  };
-
-  resource.local_sensitive_file.ssh_deploy_key = {
-    filename = "${lib.tf.ref "path.module"}/.terraform-deploy-key";
-    file_permission = "600";
-    content = config.resource.tls_private_key.ssh_deploy_key "private_key_openssh";
-  };
 }

@@ -1,6 +1,5 @@
 { host, hostname, ... }:
 {
-  config,
   self',
   lib,
   ...
@@ -24,7 +23,6 @@ in
           ${lib.getExe clan} machines install ${hostname} \
             --update-hardware-config nixos-facter \
             --target-host ${targetHost} \
-            -i '${config.resource.local_sensitive_file.ssh_deploy_key "filename"}' \
             --phases kexec \
             --yes --debug
 
@@ -35,7 +33,6 @@ in
           ${lib.getExe clan} machines install ${hostname} \
             --target-host ${targetHost} \
             --build-on remote \
-            -i '${config.resource.local_sensitive_file.ssh_deploy_key "filename"}' \
             --phases disko,install,reboot \
             --yes --debug
         '';
