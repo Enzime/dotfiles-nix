@@ -37,7 +37,7 @@
     }:
     lib.mkIf (host != "phi") {
       fileSystems."/mnt/phi" = {
-        device = "enzime@phi:/";
+        device = "enzime@phi-nixos:/";
         fsType = "fuse.sshfs";
         noCheck = true;
         options = [
