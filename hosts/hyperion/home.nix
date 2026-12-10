@@ -1,12 +1,5 @@
-{ config, pkgs, ... }:
-let
-  platformConfigDir =
-    if pkgs.stdenv.hostPlatform.isDarwin then "Library/Application Support" else config.xdg.configHome;
-in
+{ config, ... }:
 {
-  home.file."${platformConfigDir}/sops/age/keys.txt".source =
-    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/${platformConfigDir}/sops/age/keys.txt.combined";
-
   # Portal 2 Natif (`pkgs.source-recomp.portal2`) reads Portal 2's data from
   # Highball's Windows Steam, found at launch. Only this path is here: the app
   # itself is built from Valve's files and must stay out of anything CI
