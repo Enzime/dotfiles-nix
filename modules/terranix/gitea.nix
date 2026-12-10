@@ -26,13 +26,6 @@
     }
   ];
 
-  removed = [
-    {
-      from = "onepassword_item.gitea-hyperbot";
-      lifecycle.destroy = false;
-    }
-  ];
-
   resource.gitea_token.hyperbot = {
     provider = "gitea.hyperbot";
     name = "terraform";
