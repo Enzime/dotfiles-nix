@@ -52,6 +52,7 @@
     name = "hyperconfig";
     rule_name = "main";
     enable_push = false;
+    merge_whitelist_users = [ "Enzime" ];
     block_merge_on_rejected_reviews = true;
     block_admin_merge_override = true;
     status_check_patterns = [
