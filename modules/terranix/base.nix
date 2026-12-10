@@ -18,7 +18,6 @@
     skip_requesting_account_id = true;
     skip_s3_checksum = true;
 
-    skip_bucket_root_access = true;
     skip_bucket_enforced_tls = true;
     skip_bucket_ssencryption = true;
     skip_bucket_public_access_blocking = true;
