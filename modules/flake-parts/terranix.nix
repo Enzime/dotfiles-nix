@@ -116,12 +116,6 @@
               if [[ -e terragrunt.hcl.json ]]; then rm -f terragrunt.hcl.json; fi
               cp ${self'.terraformConfigurations.everything} config.tf.json
               cp ${self'.terraformConfigurations.terragrunt} terragrunt.hcl.json
-              # Without using Terragrunt units or deferred actions which are not stable yet
-              # we can't have a provider authenticate using a Terraform managed resource
-              if ! ${mainProgram} state show gitea_user.hyperbot &>/dev/null 2>&1; then
-                ${mainProgram} apply -target=gitea_user.hyperbot
-              fi
-
               ${mainProgram} apply "$@"
             '';
         };

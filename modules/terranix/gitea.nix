@@ -3,54 +3,43 @@
 {
   terraform.required_providers.gitea.source = "go-gitea/gitea";
 
-  data.onepassword_item.gitea-admin = {
-    vault = "vs2dd6mjcdqs3wgd3l4eubfg54";
-    uuid = "yu6xdfsscvr726ypais236qy6m";
+  data.onepassword_item.gitea-token = {
+    vault = "r3fgka56ukyvdslqp3jxc37e3q";
+    uuid = "fb55yuczlmjeagcb2eimojw7fe";
   };
 
-  resource.onepassword_item.gitea-hyperbot = {
+  data.onepassword_item.gitea-hyperbot = {
     vault = "r3fgka56ukyvdslqp3jxc37e3q";
-    title = "Clan";
-    category = "login";
-    username = "hyperbot";
-    url = "https://git.clan.lol";
-    password_recipe = {
-      length = 32;
-    };
+    uuid = "rksshwyyo6zxzpb26ky25hcizu";
   };
 
   provider.gitea = [
     {
       base_url = "https://git.clan.lol";
-      username = config.data.onepassword_item.gitea-admin "username";
-      password = config.data.onepassword_item.gitea-admin "password";
+      token = config.data.onepassword_item.gitea-token "credential";
     }
     {
       alias = "hyperbot";
       base_url = "https://git.clan.lol";
       username = "hyperbot";
-      password = config.resource.onepassword_item.gitea-hyperbot "password";
+      password = config.data.onepassword_item.gitea-hyperbot "password";
     }
   ];
 
-  resource.gitea_user.hyperbot = {
-    username = "hyperbot";
-    login_name = "hyperbot";
-    email = "hyperbot@enzim.ee";
-    password = config.resource.onepassword_item.gitea-hyperbot "password";
-    visibility = "private";
-    must_change_password = false;
-    send_notification = false;
-    allow_create_organization = false;
-    allow_git_hook = false;
-    allow_import_local = false;
-  };
+  removed = [
+    {
+      from = "onepassword_item.gitea-hyperbot";
+      lifecycle.destroy = false;
+    }
+  ];
 
   resource.gitea_token.hyperbot = {
     provider = "gitea.hyperbot";
     name = "terraform";
-    scopes = [ "all" ];
-    depends_on = [ "gitea_user.hyperbot" ];
+    scopes = [
+      "write:repository"
+      "read:user"
+    ];
   };
 
   data.onepassword_item.github-ro = {
@@ -92,7 +81,6 @@
     repo = "hyperconfig";
     username = "hyperbot";
     permission = "write";
-    depends_on = [ "gitea_user.hyperbot" ];
   };
 
   resource.gitea_repository_actions_secret.hyperbot-gitea-token = {
