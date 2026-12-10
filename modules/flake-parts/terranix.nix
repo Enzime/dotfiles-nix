@@ -32,8 +32,6 @@
             inherit (p)
               go-gitea_gitea
               valodim_desec
-              hashicorp_external
-              hetznercloud_hcloud
               hashicorp_local
               hashicorp_null
               tailscale_tailscale
