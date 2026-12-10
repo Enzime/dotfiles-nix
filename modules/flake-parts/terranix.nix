@@ -32,10 +32,8 @@
             inherit (p)
               go-gitea_gitea
               valodim_desec
-              hashicorp_local
               hashicorp_null
               tailscale_tailscale
-              hashicorp_tls
               vultr_vultr
               ;
 

@@ -42,10 +42,8 @@
     plan.method = "method.aes_gcm.encryption_method_v2";
   };
 
-  terraform.required_providers.local.source = "hashicorp/local";
   terraform.required_providers.onepassword.source = "1Password/onepassword";
   terraform.required_providers.tailscale.source = "tailscale/tailscale";
-  terraform.required_providers.tls.source = "hashicorp/tls";
 
   # v3 authenticates through the 1Password desktop app's SDK integration and takes the account
   # name (shown at the top of the app's sidebar) or ID rather than the sign-in address.
