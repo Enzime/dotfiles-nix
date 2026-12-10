@@ -25,32 +25,22 @@
   };
 
   terraform.encryption = {
-    key_provider.external.passphrase.command = [
-      (lib.getExe self'.packages.provide-tf-passphrase)
-      "op://r3fgka56ukyvdslqp3jxc37e3q/kiom34wo2fhb22trdl63nyvsxm/password"
-    ];
     key_provider.external.passphrase_v2.command = [
       (lib.getExe self'.packages.provide-tf-passphrase)
       "op://trimcmujfu5fjcx5u4u752yk2i/vypzodnwv4hkovxn3nu5u5nuuu/password"
     ];
 
-    key_provider.pbkdf2.state_encryption_password = {
-      chain = lib.tf.ref "key_provider.external.passphrase";
-    };
     key_provider.pbkdf2.state_encryption_password_v2 = {
       chain = lib.tf.ref "key_provider.external.passphrase_v2";
     };
 
-    method.aes_gcm.encryption_method.keys = lib.tf.ref "key_provider.pbkdf2.state_encryption_password";
     method.aes_gcm.encryption_method_v2.keys = lib.tf.ref "key_provider.pbkdf2.state_encryption_password_v2";
 
     state.enforced = true;
     state.method = "method.aes_gcm.encryption_method_v2";
-    state.fallback.method = "method.aes_gcm.encryption_method";
 
     plan.enforced = true;
     plan.method = "method.aes_gcm.encryption_method_v2";
-    plan.fallback.method = "method.aes_gcm.encryption_method";
   };
 
   terraform.required_providers.local.source = "hashicorp/local";
