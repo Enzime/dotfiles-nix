@@ -5,8 +5,8 @@
   };
 
   hosts = {
-    phi = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMxOi/S1TLBg8/ZRX5XfCTlM8A+I0q0pQksrxtfjdYFP";
-    sigma = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDxRoznXzz/T6s5UeHG1uoHCXGfXSpy27eTEzC0/EUW+";
+    phi = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF/2cuH4vqz23YrE+RYcn9gcAGFF4fdJVBv8+ZjHl1Xb";
+    sigma = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINGEqLJJYjc+VSzGw+tAax3sSstT2ieiuWgIgE0kZoFF";
   };
 
   signing = {
