@@ -186,6 +186,7 @@ in
       user,
       host,
       inputs,
+      options,
       config,
       pkgs,
       lib,
@@ -206,6 +207,16 @@ in
       networking.computerName = host;
 
       environment.etc."nix-darwin".source = "${config.users.users.${user}.home}/dotfiles";
+
+      # WORKAROUND: Avoid P-256 (`ecdh-sha2-nistp256`) for key exchange when hybrid ML-KEM is
+      # available. Apple's `crypto.conf` prefers it and `programs.ssh.extraConfig` is read too late
+      # to override that
+      # https://github.com/nix-darwin/nix-darwin/pull/1938
+      environment.etc."ssh/ssh_config.d/050-pq-kex.conf".text =
+        assert !(options.programs.ssh ? prependConfig);
+        ''
+          KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512
+        '';
 
       environment.shells = [ pkgs.zsh ];
 
