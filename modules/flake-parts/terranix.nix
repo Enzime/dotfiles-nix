@@ -162,6 +162,7 @@
         self.terranixModules.base
         self.terranixModules.dns
         self.terranixModules.gitea
+        self.terranixModules.tailscale
       ];
     };
   };
