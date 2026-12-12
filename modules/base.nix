@@ -226,6 +226,10 @@ in
 
       environment.shells = [ pkgs.zsh ];
 
+      # Make Apple's `/usr/bin` developer tool shims error out instead of
+      # prompting to install the Command Line Tools
+      environment.appleDeveloperTools.block = true;
+
       users.users.root = {
         uid = 0;
         # Necessary otherwise `home-manager` will error out
