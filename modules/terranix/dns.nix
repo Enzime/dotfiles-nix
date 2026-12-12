@@ -16,6 +16,11 @@ let
     # https://github.com/vultr/terraform-provider-vultr/issues/271
     ipv6 = lib.tf.ref ''cidrhost("${config.resource.vultr_instance.gaia "v6_main_ip"}/128", 0)'';
   };
+
+  gaia-tailnet = {
+    ipv4 = "100.98.209.67";
+    ipv6 = "fd7a:115c:a1e0::6037:d143";
+  };
 in
 {
   terraform.required_providers.desec.source = "Valodim/desec";
@@ -76,6 +81,39 @@ in
     subname = "reflector";
     type = "AAAA";
     records = [ gaia.ipv6 ];
+    ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
+  };
+
+  resource.desec_rrset.A_status_enzim_ee = {
+    domain = config.resource.desec_domain.enzim_ee "name";
+    subname = "status";
+    type = "A";
+    records = [ gaia.ipv4 ];
+    ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
+  };
+
+  resource.desec_rrset.AAAA_status_enzim_ee = {
+    domain = config.resource.desec_domain.enzim_ee "name";
+    subname = "status";
+    type = "AAAA";
+    records = [ gaia.ipv6 ];
+    ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
+  };
+
+  # Tailnet-only, see `modules/monitoring.nix`
+  resource.desec_rrset.A_monitoring_enzim_ee = {
+    domain = config.resource.desec_domain.enzim_ee "name";
+    subname = "monitoring";
+    type = "A";
+    records = [ gaia-tailnet.ipv4 ];
+    ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
+  };
+
+  resource.desec_rrset.AAAA_monitoring_enzim_ee = {
+    domain = config.resource.desec_domain.enzim_ee "name";
+    subname = "monitoring";
+    type = "AAAA";
+    records = [ gaia-tailnet.ipv6 ];
     ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
   };
 

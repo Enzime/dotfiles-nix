@@ -33,6 +33,7 @@ in
           ddc-hotplug
           deluge
           gaming
+          gatus
           lan-mouse
           minecraft-server
           nextcloud
@@ -70,6 +71,7 @@ in
         inherit (modules)
           hoopsnake
           impermanence
+          monitoring
           reflector
           vncserver
           website
@@ -80,6 +82,26 @@ in
 
   clan = {
     inventory.instances = {
+      monitoring = {
+        module = {
+          name = "monitoring";
+          input = "clan-core";
+        };
+        roles.server.machines.gaia.settings = {
+          grafana.enable = true;
+          host = "monitoring.enzim.ee";
+          # Served by `modules/monitoring.nix`
+          proxy.enable = false;
+          proxy.useSSL = true;
+        };
+        roles.client.machines = {
+          gaia = { };
+          phi-nixos = { };
+          sigma = { };
+        };
+        roles.client.settings.useSSL = true;
+      };
+
       wifi = {
         roles.default.machines.phi-nixos.settings.networks = {
           home.autoConnect = false;
