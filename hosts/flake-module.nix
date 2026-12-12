@@ -72,6 +72,7 @@ in
           impermanence
           reflector
           vncserver
+          website
           ;
       };
     }

@@ -16,11 +16,6 @@ let
     # https://github.com/vultr/terraform-provider-vultr/issues/271
     ipv6 = lib.tf.ref ''cidrhost("${config.resource.vultr_instance.gaia "v6_main_ip"}/128", 0)'';
   };
-
-  styx = {
-    ipv4 = "194.195.254.56";
-    ipv6 = "2400:8907::f03c:92ff:fe04:4f40";
-  };
 in
 {
   terraform.required_providers.desec.source = "Valodim/desec";
@@ -40,7 +35,7 @@ in
     domain = config.resource.desec_domain.enzim_ee "name";
     subname = "";
     type = "A";
-    records = [ styx.ipv4 ];
+    records = [ gaia.ipv4 ];
     ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
   };
 
@@ -48,23 +43,7 @@ in
     domain = config.resource.desec_domain.enzim_ee "name";
     subname = "";
     type = "AAAA";
-    records = [ styx.ipv6 ];
-    ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
-  };
-
-  resource.desec_rrset.A_matrix_enzim_ee = {
-    domain = config.resource.desec_domain.enzim_ee "name";
-    subname = "matrix";
-    type = "A";
-    records = [ styx.ipv4 ];
-    ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
-  };
-
-  resource.desec_rrset.AAAA_matrix_enzim_ee = {
-    domain = config.resource.desec_domain.enzim_ee "name";
-    subname = "matrix";
-    type = "AAAA";
-    records = [ styx.ipv6 ];
+    records = [ gaia.ipv6 ];
     ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
   };
 
@@ -148,29 +127,13 @@ in
     ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
   };
 
-  resource.desec_rrset.CNAME_element_enzim_ee = {
-    domain = config.resource.desec_domain.enzim_ee "name";
-    subname = "element";
-    type = "CNAME";
-    records = [ "matrix.enzim.ee." ];
-    ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
-  };
-
-  resource.desec_rrset.CNAME_stats_enzim_ee = {
-    domain = config.resource.desec_domain.enzim_ee "name";
-    subname = "stats";
-    type = "CNAME";
-    records = [ "matrix.enzim.ee." ];
-    ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
-  };
-
   resource.desec_rrset.MX_enzim_ee = {
     domain = config.resource.desec_domain.enzim_ee "name";
     subname = "";
     type = "MX";
     records = [
-      "10 in1-smtp.messagingengine.com."
-      "20 in2-smtp.messagingengine.com."
+      "10 eu1-smtp.messagingengine.com."
+      "20 eu2-smtp.messagingengine.com."
     ];
     ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
   };
@@ -212,6 +175,22 @@ in
     subname = "_atproto";
     type = "TXT";
     records = [ ''"did=did:plc:qwngjnucgo52uep24ayvgcqj"'' ];
+    ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
+  };
+
+  resource.desec_rrset.TXT__dmarc_enzim_ee = {
+    domain = config.resource.desec_domain.enzim_ee "name";
+    subname = "_dmarc";
+    type = "TXT";
+    records = [ ''"v=DMARC1; p=none;"'' ];
+    ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
+  };
+
+  resource.desec_rrset.TXT__dmarc_m_enzim_ee = {
+    domain = config.resource.desec_domain.enzim_ee "name";
+    subname = "_dmarc.m";
+    type = "TXT";
+    inherit (config.resource.desec_rrset.TXT__dmarc_enzim_ee) records;
     ttl = config.resource.desec_domain.enzim_ee "minimum_ttl";
   };
 }
