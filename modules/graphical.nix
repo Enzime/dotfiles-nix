@@ -18,6 +18,7 @@ in
       environment.systemPackages = builtins.attrValues {
         inherit (pkgs)
           alt-tab-macos
+          lume
           raycast
           scroll-reverser
           utm
