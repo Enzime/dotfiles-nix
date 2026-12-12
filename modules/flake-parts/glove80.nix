@@ -113,7 +113,11 @@
             url = "https://github.com/moergo-sc/zmk/commit/2f73a230e2fc7b2bd64a9736181e87bf54338131.patch";
             hash = "sha256-D5067We3Q81aAB1cDsxxqiQqejO4r2grmXG8gC6XjkI=";
           })
-          ../../files/zmk-rgb-underglow-status-pulse.patch
+          (pkgs.fetchpatch {
+            name = "rgb-underglow-status-pulse.patch";
+            url = "https://github.com/Enzime/zmk/commit/d48b8baefc8c2b6fd6e9fafad3c009a8534eec70.patch";
+            hash = "sha256-HVVZ9fA3nd4XgsJI6YLZKzg65pZqpXViu+8BjIifdkg=";
+          })
         ];
       };
 
