@@ -7,6 +7,7 @@
   nixosModule =
     {
       config,
+      inputs,
       pkgs,
       lib,
       ...
@@ -31,6 +32,20 @@
             null
           ]
         })";
+
+      # WORKAROUND: clan's Disk Usage panel shows read-only filesystems and every bind mount
+      clanDashboards = pkgs.applyPatches {
+        name = "clan-monitoring-dashboards";
+        src = "${inputs.clan-core}/clanServices/monitoring/dashboards";
+        patches = [
+          (pkgs.fetchpatch {
+            name = "hide-read-only-filesystems-and-bind-mounts-in-disk-usage.patch";
+            url = "https://git.clan.lol/Enzime/clan-core/commit/fd8e5128b5055dfb9d2179b2afa5903448b5c61f.patch";
+            relative = "clanServices/monitoring/dashboards";
+            hash = "sha256-yMO4aei0MCJHDuThkrSkIAsaF+xqG7RO5O5QMlG5OCY=";
+          })
+        ];
+      };
 
       hostname = "monitoring.enzim.ee";
 
@@ -219,6 +234,16 @@
         config.clan.core.vars.generators.alert-email.files.env.path
         config.clan.core.vars.generators.gatus-push-token.files.env.path
       ];
+
+      services.grafana.provision.dashboards.settings.providers = lib.mkForce [
+        {
+          name = "clan";
+          options.path = clanDashboards;
+        }
+      ];
+
+      # For the patched Disk Usage panel
+      services.mimir.configuration.limits.enabled_promql_experimental_functions = "sort_by_label";
 
       services.grafana.provision.alerting = {
         contactPoints.settings = {
