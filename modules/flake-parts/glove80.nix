@@ -82,12 +82,21 @@
           (pkgs.fetchpatch {
             name = "rgb-underglow-status-support.patch";
             url = "https://github.com/moergo-sc/zmk/commit/8019ec71f0f3839608a94dc0aef97be0c574d093.patch";
-            # Conflicts with upstream renaming the endpoints API, fixed up in `postPatch`
+            # Uses upstream's renamed endpoints API instead of MoErgo's
+            # additions to it, and doesn't light the fallback LED when nothing
+            # is connected (`ZMK_TRANSPORT_NONE`). Update `hash` after changing
+            # `postFetch`, or Nix keeps the previously fetched patch
             excludes = [
               "app/include/zmk/endpoints.h"
               "app/src/endpoints.c"
             ];
-            hash = "sha256-ovHV5vhAXVATzpy3fFJw8CM8tY3bnRpdCDEmVnJOIqw=";
+            postFetch = ''
+              substituteInPlace $out \
+                --replace-fail 'zmk_endpoints_selected()' 'zmk_endpoint_get_selected()' \
+                --replace-fail '!zmk_endpoints_preferred_transport_is_active()' \
+                  'active_endpoint.transport != ZMK_TRANSPORT_NONE && active_endpoint.transport != zmk_endpoint_get_preferred_transport()'
+            '';
+            hash = "sha256-pnzB5NZdsWN3pHNLLDNFWbHGkcJ3NN6A2wDHFD9P44E=";
           })
           (pkgs.fetchpatch {
             name = "ext-power-start-kconfig.patch";
@@ -106,16 +115,6 @@
           })
           ../../files/zmk-rgb-underglow-status-pulse.patch
         ];
-
-        # Only light the fallback LED when a transport other than the preferred
-        # one is in use, upstream's selected endpoint is `ZMK_TRANSPORT_NONE`
-        # when nothing is connected
-        postPatch = ''
-          substituteInPlace app/src/rgb_underglow.c \
-            --replace-fail 'zmk_endpoints_selected()' 'zmk_endpoint_get_selected()' \
-            --replace-fail '!zmk_endpoints_preferred_transport_is_active()' \
-              'active_endpoint.transport != ZMK_TRANSPORT_NONE && active_endpoint.transport != zmk_endpoint_get_preferred_transport()'
-        '';
       };
 
       lock = lib.importJSON ../../flake.lock;
