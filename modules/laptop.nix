@@ -74,6 +74,12 @@
         inherit (pkgs) aldente betterdisplay ice-bar;
       };
 
+      system.defaults.CustomUserPreferences."pro.betterdisplay.BetterDisplay" = {
+        # Handle the volume keys for every audio device, so the macOS volume OSD
+        # shows on the focused screen rather than the main display
+        audioMediaKeyAssumeControlMode = "alwaysAll";
+      };
+
       launchd.user.agents.alDente = {
         command = ''"/Applications/Nix Apps/AlDente.app/Contents/MacOS/AlDente"'';
         serviceConfig.RunAtLoad = true;
