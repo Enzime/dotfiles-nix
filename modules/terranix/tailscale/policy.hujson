@@ -1,11 +1,4 @@
-// Example/default ACLs for unrestricted connections.
 {
-	// Declare static groups of users beyond those in the identity service.
-	"groups": {"group:example": ["user1@example.com", "user2@example.com"]},
-
-	// Declare convenient hostname aliases to use in place of IP addresses.
-	"hosts": {"example": "100.100.100.100"},
-
 	"ssh": [
 		// autogroup:members = Enzime@github as this is a personal account
 		// Allow all users to SSH into their own devices in check mode.
@@ -19,7 +12,6 @@
 
 	"tagOwners": {
 		"tag:initrd": [],
-		"tag:styx":   [],
 		"tag:gaia":   [],
 	},
 
@@ -29,30 +21,13 @@
 			"attr":   ["funnel"],
 		},
 		{
-			"target": ["100.81.222.66"],
-			"attr":   ["mullvad"],
+			"target": [
+				"100.120.130.7",  // sigma
+				"100.78.194.95",  // hyperion-macos
+				"100.99.59.110",  // iphone
+			],
+			"attr": ["mullvad"],
 		},
-		{
-			"target": ["100.80.95.51"],
-			"attr":   ["mullvad"],
-		},
-		{
-			"target": ["100.95.65.35"],
-			"attr":   ["mullvad"],
-		},
-		{
-			"target": ["100.120.198.70"],
-			"attr":   ["mullvad"],
-		},
-		{
-			"target": ["100.120.130.7"],
-			"attr":   ["mullvad"],
-		},
-		{
-			"target": ["100.78.194.95"],
-			"attr":   ["mullvad"],
-		},
-		{"target": ["100.99.59.110"], "attr": ["mullvad"]},
 	],
 
 	"grants": [
@@ -65,12 +40,6 @@
 	],
 
 	"sshTests": [
-		// Ensure I can log in to styx
-		{
-			"src":   "enzime@github",
-			"dst":   ["tag:styx"],
-			"check": ["root"],
-		},
 		// Ensure I can log in to initrds
 		{
 			"src":   "enzime@github",
