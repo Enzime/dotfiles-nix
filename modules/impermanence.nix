@@ -40,9 +40,16 @@
 
       preservation.enable = true;
 
+      # The rolled back root would otherwise renumber system users on every boot
+      services.userborn.passwordFilesLocation = "/var/lib/nixos";
+
       preservation.preserveAt."/persist" = {
         directories = [
-          "/var/lib/nixos"
+          # Mounted before userborn runs
+          {
+            directory = "/var/lib/nixos";
+            inInitrd = true;
+          }
           "/var/lib/systemd"
           "/var/lib/alsa"
           "/var/lib/tailscale"
