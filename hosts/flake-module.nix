@@ -35,7 +35,6 @@ in
           gaming
           gatus
           lan-mouse
-          minecraft-server
           nextcloud
           personal
           printers
