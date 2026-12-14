@@ -113,6 +113,8 @@ in
           }
         ];
       };
+
+      system.defaults.CustomUserPreferences."so.stencil.tern".ApplePressAndHoldEnabled = false;
     };
 
   nixosModule =
