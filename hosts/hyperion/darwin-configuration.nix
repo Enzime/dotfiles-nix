@@ -18,8 +18,7 @@
 
   system.defaults.dock.persistent-apps = [
     "/Applications/Firefox.app"
-    "${config.users.users.${user}.home}/Applications/Home Manager Apps/Ghostty.app"
-    "${config.users.users.${user}.home}/Applications/Home Manager Apps/Visual Studio Code.app"
+    "/Applications/Tern.app"
     "${config.users.users.${user}.home}/Applications/Home Manager Apps/Spotify.app"
   ];
 
