@@ -155,6 +155,12 @@ in
 
       networking.firewall.trustedInterfaces = [ config.services.tailscale.interfaceName ];
 
+      # Alloy pushes over the tailnet and spends its whole stop timeout retrying if tailscaled
+      # stops first
+      systemd.services.alloy = lib.mkIf config.services.alloy.enable {
+        after = [ "tailscaled.service" ];
+      };
+
       services.openssh.settings.PermitRootLogin = "prohibit-password";
 
       users.users.${user} = {
