@@ -89,6 +89,15 @@
       home.file.".omp/agent/extensions/herdr-omp-agent-state.ts".source =
         "${herdrAssets}/omp/herdr-agent-state.ts";
 
+      home.file.".omp/agent/extensions/jj-workspace-guard.ts".source =
+        pkgs.callPackage ../packages/omp-jj-workspace-guard/package.nix
+          { };
+
+      # Sticky so subagents follow it too; the guard extension enforces it for `edit` and `write`
+      home.file.".omp/agent/RULES.md".text = ''
+        - In a jj repo, make changes in a separate jj workspace, never the default one: reuse one already made for the task (`jj workspace list`), otherwise `jj git fetch` and `jj workspace add <path> --name <name> -r 'trunk()'` beside the repo's existing workspaces, then work there by absolute path.
+      '';
+
       home.file.".claude/hooks/herdr-agent-state.sh".source =
         "${herdrAssets}/claude/herdr-agent-state.sh";
 
