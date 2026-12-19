@@ -7,22 +7,21 @@
   ];
 
   darwinModule =
-    { pkgs, lib, ... }:
+    { pkgs, ... }:
     {
       environment.systemPackages = builtins.attrValues { inherit (pkgs) apparency; };
 
-      launchd.user.agents.install-amphetamine = {
-        command = "${lib.getExe pkgs.mas} install 937984704";
-        serviceConfig.RunAtLoad = true;
+      programs.mas = {
+        enable = true;
+        packages = {
+          Amphetamine = 937984704;
+          Flighty = 1358823008;
+        };
+        update = false;
       };
 
       launchd.user.agents.amphetamine = {
         command = ''"/Applications/Amphetamine.app/Contents/MacOS/Amphetamine"'';
-        serviceConfig.RunAtLoad = true;
-      };
-
-      launchd.user.agents.install-flighty = {
-        command = "${lib.getExe pkgs.mas} install 1358823008";
         serviceConfig.RunAtLoad = true;
       };
     };
