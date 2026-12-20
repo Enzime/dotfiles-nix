@@ -433,7 +433,10 @@ in
       programs.neovim.extraConfig = lib.readFile ../files/init.vim;
 
       xdg.dataFile."nvim/rplugin.vim".source = pkgs.runCommand "update-remote-plugins" { } ''
+        # Neovim 0.13 creates its log directory under $HOME on startup
+        export HOME=$TMPDIR
         NVIM_RPLUGIN_MANIFEST=$out timeout 5s ${lib.getExe config.programs.neovim.finalPackage} \
+          --headless \
           -i NONE \
           -n \
           -u ${pkgs.writeText "init.lua" config.xdg.configFile."nvim/init.lua".text} \

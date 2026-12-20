@@ -8,5 +8,8 @@ self: super: {
       url = "https://releases.raycast.com/releases/1.104.25/download?build=arm";
       hash = "sha256-ly9t4hD/ys+h/u4JW4owx+65cukUyHb2XTfSGDVKcGc=";
     };
+
+    # v1's DMG is HFS+, which 7-Zip unpacks under its volume name
+    nativeBuildInputs = [ super.undmg ];
   };
 }
