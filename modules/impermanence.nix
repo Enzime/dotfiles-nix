@@ -15,25 +15,6 @@
         {
           config = lib.optionalAttrs (options ? clan) {
             clan.core.vars.age.secretLocation = "/persist/clan-vars/age";
-
-            # WORKAROUND: clan's age backend neither orders its decrypt units before
-            # sysinit.target nor makes them wait for the key's mount, so mirror sops-nix's units
-            # https://github.com/Mic92/sops-nix/blob/b18e01ce148eb3efff5de2f2d3181ca53b2b2a54/modules/sops/default.nix#L467-L501
-            # https://github.com/Mic92/sops-nix/blob/b18e01ce148eb3efff5de2f2d3181ca53b2b2a54/modules/sops/secrets-for-users/default.nix#L33-L55
-            systemd.services =
-              let
-                keyFile = "${config.clan.core.vars.age.secretLocation}/key.txt";
-              in
-              lib.mkIf (config.clan.core.vars.settings.secretStore == "age") {
-                age-decrypt-secrets = {
-                  before = [
-                    "sysinit.target"
-                    "sysinit-reactivation.target"
-                  ];
-                  unitConfig.RequiresMountsFor = [ keyFile ];
-                };
-                age-decrypt-user-secrets.unitConfig.WantsMountsFor = [ keyFile ];
-              };
           };
         }
       ];

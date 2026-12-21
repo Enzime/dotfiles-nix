@@ -1,12 +1,12 @@
 { host, hostname, ... }:
 {
-  self',
+  inputs',
   lib,
   ...
 }:
 
 let
-  clan = self'.packages.clan-cli;
+  clan = inputs'.clan-core.packages.clan-cli;
 in
 {
   resource.null_resource."install-${hostname}" = {

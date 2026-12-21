@@ -1,13 +1,13 @@
 { hostname, ... }:
 {
   config,
-  self',
+  inputs',
   lib,
   ...
 }:
 
 let
-  clan = self'.packages.clan-cli;
+  clan = inputs'.clan-core.packages.clan-cli;
 in
 {
   resource.b2_application_key.restic = {
