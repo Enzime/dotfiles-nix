@@ -31,6 +31,7 @@ in
           ".DS_Store"
           ".claude"
           ".sprite"
+          "/AGENTS.local.md"
         ];
 
         settings = {
