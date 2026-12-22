@@ -72,6 +72,7 @@ in
           impermanence
           monitoring
           reflector
+          synapse
           vncserver
           website
           ;

@@ -28,6 +28,7 @@
         {
           "enzim.ee" = [
             "enzim.ee"
+            "agents.enzim.ee"
             "monitoring.enzim.ee"
             "nextcloud.enzim.ee"
             "reflector.enzim.ee"
@@ -185,6 +186,11 @@
               url = "https://enzim.ee/";
               ignoreRedirect = true;
               conditions = [ "[STATUS] == 302" ];
+            })
+            (https {
+              name = "agents.enzim.ee";
+              url = "https://agents.enzim.ee/_matrix/client/versions";
+              conditions = [ "[STATUS] == 200" ];
             })
             (https {
               name = "reflector.enzim.ee";
