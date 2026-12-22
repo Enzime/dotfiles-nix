@@ -242,6 +242,9 @@
         }
       ];
 
+      # Defaults to the first private address, which is Tailscale's and comes up after Mimir
+      services.mimir.configuration.querier.ring.instance_addr = "127.0.0.1";
+
       # For the patched Disk Usage panel
       services.mimir.configuration.limits.enabled_promql_experimental_functions = "sort_by_label";
 
