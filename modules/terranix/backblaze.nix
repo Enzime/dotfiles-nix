@@ -10,9 +10,4 @@
 
   provider.b2.application_key_id = config.data.onepassword_item.backblaze "username";
   provider.b2.application_key = config.data.onepassword_item.backblaze "credential";
-
-  resource.b2_bucket.restic = {
-    bucket_name = "enzime-restic";
-    bucket_type = "allPrivate";
-  };
 }
