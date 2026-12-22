@@ -4,6 +4,11 @@ on:
       - main
       - next
 
+# Only the latest next is worth building, but build every main
+concurrency:
+  group: build-${{ github.ref_name == 'next' && 'next' || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
     timeout-minutes: 7200
