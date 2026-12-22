@@ -331,7 +331,8 @@
                 {
                   uid = "unit-failed";
                   title = "Unit failed";
-                  expr = ''nixos_systemd_unit_state{state="failed"} > 0'';
+                  # clan's `nixos_systemd_unit_state` only covers enabled NixOS services
+                  expr = ''node_systemd_unit_state{state="failed"} > 0'';
                   summary = "{{ $labels.name }} failed on {{ $labels.instance }}";
                 }
                 {
