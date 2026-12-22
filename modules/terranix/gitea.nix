@@ -61,6 +61,8 @@
     rule_name = "next";
     enable_push = true;
     push_whitelist_users = [ "hyperbot" ];
+    enable_force_push = true;
+    force_push_allowlist_users = [ "hyperbot" ];
     block_merge_on_rejected_reviews = true;
     block_admin_merge_override = true;
     status_check_patterns = [
