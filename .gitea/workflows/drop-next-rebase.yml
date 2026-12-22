@@ -16,7 +16,7 @@ jobs:
         run: |
           pr_json=$(curl -s \
             -H "Authorization: token $GITEA_TOKEN" \
-            "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls?state=open&base_branch=next" \
+            "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls?state=open&base_branch=next-staging" \
             | jq '[.[] | select(.head.ref == "next-rebase")] | .[0]')
           if [ "$pr_json" = "null" ] || [ -z "$pr_json" ]; then
             echo "no open next-rebase PR"

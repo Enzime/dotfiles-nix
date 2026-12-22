@@ -24,7 +24,7 @@ jobs:
         run: |
           count=$(curl -s \
             -H "Authorization: token $GITEA_TOKEN" \
-            "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls?state=open&base_branch=next" \
+            "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls?state=open&base_branch=next-staging" \
             | jq -r '[.[] | select(.head.ref == "next-rebase")] | length')
           if [ "$count" -gt 0 ]; then
             echo "next-rebase PR is open; skipping flake updates this cycle"
@@ -38,7 +38,7 @@ jobs:
           github-token: ${{ secrets.HYPERBOT_GITHUB_TOKEN }}
           auto-merge: true
           merge-style: ""
-          base-branch: next
+          base-branch: next-staging
           git-author-name: hyperbot
           git-author-email: hyperbot@enzim.ee
           git-committer-name: hyperbot

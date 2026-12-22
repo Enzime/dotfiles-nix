@@ -9,31 +9,27 @@
           git config user.name hyperbot
           git config user.email hyperbot@enzim.ee
 
-          git fetch origin main next
+          git fetch origin main next-staging
 
-          commit_count=$(git rev-list --count origin/main..origin/next)
-          if [ "$commit_count" -le 1 ]; then
-            echo "next is $commit_count commit(s) ahead of main, nothing to squash"
-          elif git diff --quiet origin/main origin/next; then
-            echo "No tree differences between main and next, resetting next to main"
+          if ! git merge-base --is-ancestor origin/main origin/next-staging; then
+            echo "next-staging is behind main, waiting for rebase-next"
+          elif git diff --quiet origin/main origin/next-staging; then
+            echo "No tree differences between main and next-staging, resetting next to main"
             git push origin origin/main:refs/heads/next --force
           else
             # Squash all changes into a single commit on top of main
-            git checkout origin/main
-            git merge --squash origin/next
-            git commit -m "flake: bump inputs"
-            git push origin HEAD:refs/heads/next --force
+            squashed=$(git commit-tree "origin/next-staging^{tree}" -p origin/main -m "flake: bump inputs")
+            git push origin "$squashed:refs/heads/next" --force
           fi
 
-          # Kick off update-flake-inputs now that next has settled, so we don't
-          # have to wait for the daily cron. Safe to fire unconditionally:
-          # squash-next only runs on PR merges into next (no self-retrigger),
-          # so every invocation is a real "next changed" signal.
-          curl -sS -X POST \
-            -H "Authorization: token $GITEA_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{"ref":"main"}' \
-            "$GITEA_URL/api/v1/repos/$GITEA_REPO/actions/workflows/update-flake-inputs.yml/dispatches"
+          # Updates are paused while next-rebase is open, so start a run once it merges
+          if [ "$MERGED_BRANCH" = next-rebase ]; then
+            curl -sS --fail-with-body -X POST \
+              -H "Authorization: token $GITEA_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"ref":"main"}' \
+              "$GITEA_URL/api/v1/repos/$GITEA_REPO/actions/workflows/update-flake-inputs.yml/dispatches"
+          fi
         '';
       };
 
@@ -52,31 +48,44 @@
           git config user.name hyperbot
           git config user.email hyperbot@enzim.ee
 
-          git fetch origin main next
+          update_inputs() {
+            curl -sS --fail-with-body -X POST \
+              -H "Authorization: token $GITEA_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"ref":"main"}' \
+              "$GITEA_URL/api/v1/repos/$GITEA_REPO/actions/workflows/update-flake-inputs.yml/dispatches"
+          }
 
-          # Save the current next ref before resetting
-          NEXT_REF=$(git rev-parse origin/next)
+          # Refuses to change anything if a PR merged into next-staging in the meantime
+          reset_to_main() {
+            git push --atomic --force-with-lease="next-staging:$STAGING_REF" origin \
+              origin/main:refs/heads/next-staging +origin/main:refs/heads/next
+          }
 
-          # Check if next has any commits beyond main
-          if [ "$(git rev-list --count origin/main..origin/next)" -eq 0 ]; then
-            echo "next has no commits beyond main, resetting next to main"
-            git push origin origin/main:refs/heads/next --force
+          git fetch origin
+
+          # Save the current next-staging ref before resetting, empty if it doesn't exist yet
+          STAGING_REF=$(git rev-parse --quiet --verify origin/next-staging || true)
+
+          # Check if next-staging has any commits beyond main
+          if [ -z "$STAGING_REF" ] || [ "$(git rev-list --count "origin/main..$STAGING_REF")" -eq 0 ]; then
+            echo "next-staging has no commits beyond main, resetting to main"
+            reset_to_main
             exit 0
           fi
 
-          # Check if next has any tree differences from main
-          if git diff --quiet origin/main origin/next; then
-            echo "No tree differences between main and next, resetting next to main"
-            git push origin origin/main:refs/heads/next --force
-            exit 0
-          fi
+          # main only has a squashed copy of what landed, so find the commit it came from
+          # by its tree. Otherwise bumping a landed input again would conflict.
+          base=$(git merge-base origin/main "$STAGING_REF")
+          base=$(grep -m1 -Fxf <(git log --format=%T "$base..origin/main") \
+            <(git log --topo-order --format=%T "$base..$STAGING_REF") || echo "$base")
 
-          # Close stale update-* PRs targeting next. We're about to force-reset
-          # next, putting them in conflict with what we're rebasing forward.
-          # update-flake-inputs will recreate fresh PRs against the new next.
+          # Close stale update-* PRs targeting next-staging. We're about to force-reset
+          # it, putting them in conflict with what we're rebasing forward.
+          # update-flake-inputs will recreate fresh PRs against the new next-staging.
           curl -s \
             -H "Authorization: token $GITEA_TOKEN" \
-            "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls?state=open&base_branch=next" \
+            "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls?state=open&base_branch=next-staging" \
             | jq -r '.[] | select(.head.ref | startswith("update-")) | .number' \
             | while read -r PR_NUM; do
               echo "Closing stale update-* PR #$PR_NUM"
@@ -87,37 +96,35 @@
                 "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls/$PR_NUM" > /dev/null
             done
 
-          # Reset next to main
-          git push origin origin/main:refs/heads/next --force
+          reset_to_main
 
-          # Try to squash-merge the old next changes onto main
-          # If this fails (e.g. merge conflict) or produces no diff, next is
-          # already reset to main and the next-exclusive commits are dropped
-          git checkout origin/main
-          if ! git merge --squash "$NEXT_REF"; then
-            echo "Merge conflict, next has been reset to main"
+          # Reapply what main doesn't have yet
+          if ! tree=$(git merge-tree --write-tree --merge-base="$base" origin/main "$STAGING_REF"); then
+            echo "Merge conflict, next-staging has been reset to main (was $STAGING_REF)" >&2
+            update_inputs
+            exit 1
+          fi
+          if git diff --quiet origin/main "$tree"; then
+            echo "Nothing left to reapply, next-staging has been reset to main"
+            update_inputs
             exit 0
           fi
-          if git diff --cached --quiet; then
-            echo "Squash merge produced no changes, next has been reset to main"
-            exit 0
-          fi
-          git commit -m "flake: bump inputs"
+          rebased=$(git commit-tree "$tree" -p origin/main -m "flake: bump inputs")
 
           # Force push the rebase branch
-          git push origin HEAD:refs/heads/next-rebase --force
+          git push origin "$rebased:refs/heads/next-rebase" --force
 
-          # Check for existing open PR from next-rebase to next
+          # Check for existing open PR from next-rebase to next-staging
           PR_NUMBER=$(curl -s \
             -H "Authorization: token $GITEA_TOKEN" \
-            "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls?state=open&base_branch=next" \
+            "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls?state=open&base_branch=next-staging" \
             | jq -r '[.[] | select(.head.ref == "next-rebase")] | .[0].number')
 
           if [ -z "$PR_NUMBER" ] || [ "$PR_NUMBER" = "null" ]; then
             PR_JSON=$(curl -sS -X POST \
               -H "Authorization: token $GITEA_TOKEN" \
               -H "Content-Type: application/json" \
-              -d '{"head":"next-rebase","base":"next","title":"flake: bump inputs"}' \
+              -d '{"head":"next-rebase","base":"next-staging","title":"flake: bump inputs"}' \
               "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls")
 
             PR_NUMBER=$(echo "$PR_JSON" | jq -r '.number // empty')
