@@ -68,29 +68,6 @@
         "url": "https://git.clan.lol/clan/clan-core"
       }
     },
-    "claude-code-sandbox": {
-      "inputs": {
-        "flake-utils": [
-          "flake-utils"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1790187976,
-        "narHash": "sha256-tE2vD+gNAlNCD91LHKNbGV5V7eFVrwUydX8W0UhAPxk=",
-        "owner": "neko-kai",
-        "repo": "claude-code-sandbox",
-        "rev": "297d7e9423cae3fae3beb5eb5e18c44ada80dc1e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "neko-kai",
-        "repo": "claude-code-sandbox",
-        "type": "github"
-      }
-    },
     "data-mesher": {
       "inputs": {
         "flake-parts": [
@@ -549,7 +526,6 @@
     "root": {
       "inputs": {
         "clan-core": "clan-core",
-        "claude-code-sandbox": "claude-code-sandbox",
         "disko": "disko",
         "firefox-addons": "firefox-addons",
         "flake-parts": "flake-parts",

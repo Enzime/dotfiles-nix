@@ -65,10 +65,6 @@
   inputs.llm-agents.inputs.nixpkgs.follows = "nixpkgs";
   inputs.llm-agents.inputs.systems.follows = "systems";
 
-  inputs.claude-code-sandbox.url = "github:neko-kai/claude-code-sandbox";
-  inputs.claude-code-sandbox.inputs.nixpkgs.follows = "nixpkgs";
-  inputs.claude-code-sandbox.inputs.flake-utils.follows = "flake-utils";
-
   inputs.i3-ws.url = "github:Enzime/i3-ws";
   inputs.i3-ws.inputs.flake-parts.follows = "flake-parts";
   inputs.i3-ws.inputs.nixpkgs.follows = "nixpkgs";

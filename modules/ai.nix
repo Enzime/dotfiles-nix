@@ -57,42 +57,16 @@
       };
     in
     {
-      home.packages = builtins.attrValues (
-        {
-          inherit (inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system})
-            ccstatusline
-            tuicr
-            ;
+      home.packages = builtins.attrValues {
+        inherit (inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system})
+          ccstatusline
+          tuicr
+          ;
 
-          inherit (pkgs) herdr sprites;
+        inherit (pkgs) herdr sprites;
 
-          inherit claude-code omp;
-        }
-        // (lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-          inherit (inputs.claude-code-sandbox.packages.${pkgs.stdenv.hostPlatform.system})
-            default
-            ;
-
-          claude-code = pkgs.writeShellApplication {
-            name = "claude";
-            runtimeInputs = [
-              inputs.claude-code-sandbox.packages.${pkgs.stdenv.hostPlatform.system}.default
-              claude-code
-            ];
-            text = ''
-              exec claude-sandbox claude --allow-dangerously-skip-permissions --permission-mode acceptEdits "$@"
-            '';
-          };
-
-          claude-code-unsandboxed = pkgs.writeShellApplication {
-            name = "claude-unsandboxed";
-            runtimeInputs = [ claude-code ];
-            text = ''
-              exec claude "$@"
-            '';
-          };
-        })
-      );
+        inherit claude-code omp;
+      };
 
       xdg.configFile."herdr/config.toml".text = ''
         onboarding = false
