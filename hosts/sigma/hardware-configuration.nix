@@ -96,14 +96,6 @@
 
   fileSystems."/persist".neededForBoot = true;
 
-  systemd.services.zfs-mount = {
-    serviceConfig = {
-      ExecStart = [ "${config.boot.zfs.package}/sbin/zfs mount -a -o remount" ];
-    };
-  };
-
-  boot.zfs.forceImportRoot = false;
-
   virtualisation.vmVariantWithDisko = {
     disko.devices.disk.primary.content.partitions.luks.content.passwordFile = lib.mkForce (
       toString (pkgs.writeText "password" "apple")

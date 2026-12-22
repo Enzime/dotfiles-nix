@@ -125,6 +125,7 @@ in
     "vm"
     "vscode"
     "xdg"
+    "zfs"
   ];
 
   nixosModule =

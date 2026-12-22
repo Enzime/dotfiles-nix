@@ -95,14 +95,6 @@
 
   fileSystems."/persist".neededForBoot = true;
 
-  systemd.services.zfs-mount = {
-    serviceConfig = {
-      ExecStart = [ "${config.boot.zfs.package}/sbin/zfs mount -a -o remount" ];
-    };
-  };
-
-  boot.zfs.forceImportRoot = false;
-
   # WORKAROUND: LUKS unlock prompt times out
   # https://github.com/NixOS/nixpkgs/issues/250003
   boot.initrd.systemd.services.zfs-import-rpool = {
