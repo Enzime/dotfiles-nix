@@ -23,6 +23,9 @@
 
   preservation.preserveAt."/persist".directories = [ "/var/lib/fprint" ];
 
+  services.restic.backups.b2.repository =
+    "s3:https://s3.us-west-001.backblazeb2.com/enzime-restic-sigma";
+
   programs.captive-browser.interface = "wlp170s0";
 
   # Check that this can be bumped before changing it

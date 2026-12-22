@@ -9,7 +9,15 @@ let
   clan = inputs'.clan-core.packages.clan-cli;
 in
 {
+  imports = [
+    (import ../../modules/terranix/restic.nix {
+      inherit hostname;
+      name = "restic-sigma";
+    })
+  ];
+
   resource.null_resource."install-${hostname}" = {
+    depends_on = [ "b2_application_key.restic-sigma" ];
     provisioner.local-exec = {
       command =
         let

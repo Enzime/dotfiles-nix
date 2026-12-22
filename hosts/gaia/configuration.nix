@@ -28,6 +28,9 @@
   zramSwap.enable = true;
   zramSwap.memoryPercent = 250;
 
+  services.restic.backups.b2.repository =
+    "s3:https://s3.us-west-001.backblazeb2.com/enzime-restic-gaia";
+
   # Check that this can be bumped before changing it
   system.stateVersion = "25.11";
 }

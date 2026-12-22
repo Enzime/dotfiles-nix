@@ -57,6 +57,7 @@ in
           impermanence
           laptop
           personal
+          restic
           sway
           ;
       };
@@ -72,6 +73,7 @@ in
           impermanence
           monitoring
           reflector
+          restic
           synapse
           vncserver
           website

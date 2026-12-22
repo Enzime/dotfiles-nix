@@ -70,6 +70,7 @@
 
   services.syncthing.dataDir = "${config.users.users.${user}.home}/sync";
 
+  services.restic.backups.b2.repository = "s3:https://s3.us-west-001.backblazeb2.com/enzime-restic";
   services.restic.backups.b2.paths = [ "/" ];
   services.restic.backups.b2.exclude = [ "/os/windows/*" ];
 

@@ -15,6 +15,13 @@ let
   clan = inputs'.clan-core.packages.clan-cli;
 in
 {
+  imports = [
+    (import ../../modules/terranix/restic.nix {
+      inherit hostname;
+      name = "restic-gaia";
+    })
+  ];
+
   terraform.required_providers.vultr.source = "vultr/vultr";
 
   data.onepassword_item.vultr = {
@@ -90,6 +97,7 @@ in
       instance_id = config.resource.vultr_instance.${hostname} "id";
     };
     depends_on = [
+      "b2_application_key.restic-gaia"
       "tailscale_tailnet_key.${hostname}"
       "tailscale_oauth_client.hoopsnake-${hostname}"
     ];

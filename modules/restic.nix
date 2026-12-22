@@ -41,10 +41,31 @@
             };
           };
         }
+        {
+          # From a snapshot, so that databases are saved in a consistent state
+          config =
+            let
+              inherit (config.fileSystems."/persist") device mountPoint;
+              snapshot = "${mountPoint}/.zfs/snapshot/restic";
+              keys = dirOf config.clan.core.vars.age.secretLocation;
+            in
+            lib.mkIf config.preservation.enable {
+              services.restic.backups.b2 = {
+                paths = [ snapshot ];
+                exclude = [ "${snapshot}${lib.removePrefix mountPoint keys}" ];
+                backupPrepareCommand = ''
+                  zfs destroy ${device}@restic 2> /dev/null || true
+                  zfs snapshot ${device}@restic
+                '';
+                backupCleanupCommand = "zfs destroy ${device}@restic";
+              };
+              systemd.services.restic-backups-b2.path = [ config.boot.zfs.package ];
+            };
+        }
       ];
 
       services.restic.backups.b2 = {
-        repository = "s3:https://s3.us-west-001.backblazeb2.com/enzime-restic";
+        initialize = true;
         environmentFile =
           config.clan.core.vars.generators.restic-backblaze-environment.files.environment.path;
         passwordFile = config.clan.core.vars.generators.restic.files.password.path;
@@ -65,6 +86,8 @@
           "/sys/*"
           "/tmp/*"
           "/var/tmp/*"
+          # The key to this machine's secrets, which clan puts back when installing
+          config.clan.core.vars.age.secretLocation
         ];
 
         extraBackupArgs = [ "-vv" ];
