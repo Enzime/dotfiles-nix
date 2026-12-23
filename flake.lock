@@ -303,6 +303,30 @@
         "type": "github"
       }
     },
+    "jjui": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798081331,
+        "narHash": "sha256-HofzV7MNijAiSAqqW5cjVPs6yf2QPf+/MgMZZhr9MHo=",
+        "owner": "idursun",
+        "repo": "jjui",
+        "rev": "e032ee47dad52ebb2d076c587bc4d086ab1ee317",
+        "type": "github"
+      },
+      "original": {
+        "owner": "idursun",
+        "ref": "pull/799/merge",
+        "repo": "jjui",
+        "type": "github"
+      }
+    },
     "llm-agents": {
       "inputs": {
         "bun2nix": "bun2nix",
@@ -535,6 +559,7 @@
         "home-manager": "home-manager",
         "hoopsnake": "hoopsnake",
         "i3-ws": "i3-ws",
+        "jjui": "jjui",
         "llm-agents": "llm-agents",
         "nix-darwin": "nix-darwin",
         "nix-index-database": "nix-index-database",

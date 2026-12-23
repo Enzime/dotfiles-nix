@@ -14,9 +14,12 @@ in
   darwinModule = shared;
 
   homeModule =
-    { pkgs, ... }:
+    { inputs, pkgs, ... }:
     {
-      home.packages = builtins.attrValues { inherit (pkgs) jjui watchman; };
+      home.packages = builtins.attrValues {
+        inherit (pkgs) watchman;
+        inherit (inputs.jjui.packages.${pkgs.stdenv.hostPlatform.system}) jjui;
+      };
 
       programs.git = {
         enable = true;
