@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import textwrap
 import time
+from functools import partial
 from pathlib import Path
 
 from gateway.session_context import bound_session_key
@@ -305,6 +306,8 @@ def register(ctx):
 
     ctx.register_system_prompt_section("omp-agents", (HERE / "instructions.md").read_text())
     ctx.register_hook("pre_llm_call", notes)
+    ctx.register_hook("pre_llm_call", partial(threads.typed, ctx))
+    threads.watch_corrections()
 
     def connected(_, matrix):
         ctx.spawn_task(watch(ctx, matrix))
