@@ -14,9 +14,10 @@ function findAgent(session?: string) {
 }
 
 export default function (pi: ExtensionAPI) {
-	// While I'm the one talking to it, in its tab, Hermes doesn't need to hear about it
+	// While I'm the one talking to it, in its tab, Hermes only needs to know what was said
 	let takenOver = false;
 	let report: NodeJS.Timeout | undefined;
+	let lastSaid = 0;
 
 	// Its subagents load this too, and so could an omp that isn't one of Hermes's agents
 	const isAgent = (ctx: ExtensionContext) => ctx.agent.kind === "main" && !!process.env.OMP_AGENT_DIR;
@@ -27,7 +28,12 @@ export default function (pi: ExtensionAPI) {
 		fs.writeFileSync(path.join(dir, "omp.draft"), text);
 		fs.renameSync(path.join(dir, "omp.draft"), path.join(dir, file));
 	};
-	const status = (state: string) => put("status.json", JSON.stringify({ pid: process.pid, state }));
+	const status = (state: string) => put("status.json", JSON.stringify({ pid: process.pid, state, takenOver }));
+	// `.typed` and `.reply` go straight to its Matrix thread, anything else to Hermes
+	const say = (text: string, kind = "") => {
+		lastSaid = Math.max(Date.now(), lastSaid + 1);
+		put(`outbox/${lastSaid}${kind}`, text);
+	};
 	const saveSession = (_event: unknown, ctx: ExtensionContext) => {
 		const session = ctx.sessionManager.getSessionFile();
 		if (isAgent(ctx) && session) put("session", session);
@@ -41,8 +47,11 @@ export default function (pi: ExtensionAPI) {
 		if (!dir) return;
 		process.env.OMP_AGENT_DIR = dir;
 		saveSession(event, ctx);
+		// Still there if Tern brought it back
+		const old = path.join(dir, "status.json");
+		if (fs.existsSync(old)) takenOver = JSON.parse(fs.readFileSync(old, "utf8")).takenOver ?? false;
 		status("idle");
-		if (!ctx.models.current()) put(`outbox/${Date.now()}`, "(omp doesn't know that model, so it can't do anything.)");
+		if (!ctx.models.current()) say("(omp doesn't know that model, so it can't do anything.)");
 
 		ctx.setInterval(() => {
 			for (const name of fs.readdirSync(path.join(dir, "inbox")).sort()) {
@@ -55,9 +64,11 @@ export default function (pi: ExtensionAPI) {
 		}, 500);
 	});
 
-	pi.on("input", event => {
+	pi.on("input", (event, ctx) => {
 		// Commands, such as ones changing a setting, aren't me talking to it
-		if (event.source === "interactive" && !event.text.startsWith("/")) takenOver = true;
+		if (event.source !== "interactive" || /^(\/[\w:.-]+(\s|$)|[!$])/.test(event.text) || !isAgent(ctx)) return;
+		takenOver = true;
+		say([event.text, event.images?.length && "(with an image)"].filter(Boolean).join(" "), ".typed");
 	});
 
 	pi.on("agent_start", (_event, ctx) => {
@@ -71,9 +82,10 @@ export default function (pi: ExtensionAPI) {
 		status("idle");
 
 		const reply = event.messages.findLast(message => message.role === "assistant");
-		if (takenOver || reply?.role !== "assistant" || reply.stopReason === "aborted") return;
+		if (reply?.role !== "assistant" || reply.stopReason === "aborted") return;
 		const text = reply.content.flatMap(part => (part.type === "text" ? [part.text] : [])).join("\n");
-		const send = () => put(`outbox/${Date.now()}`, text || reply.errorMessage || "(It finished without a reply.)");
+		const kind = takenOver ? ".reply" : "";
+		const send = () => say(text || reply.errorMessage || "(It finished without a reply.)", kind);
 
 		// Background work normally wakes it again, so this only matters if that takes long
 		if (event.awaitingAsyncWork) report = ctx.setTimeout(send, 10 * 60_000);

@@ -17,6 +17,9 @@ import time
 from pathlib import Path
 
 from gateway.session_context import bound_session_key
+from hermes_constants import get_hermes_home
+
+from . import threads
 
 HERE = Path(__file__).parent
 AGENTS = Path.home() / ".local/state/omp-agents"
@@ -144,7 +147,9 @@ def start(name, repo, task, model=None, as_enzime=False):
 
 def send(name, message):
     agent, info = find(name)
-    # Replies go to whoever asked last
+    # Replies go to whoever asked last, which could be me in Hermes's own tab
+    if ":matrix:" in info["thread"]:
+        info["matrix"] = info["thread"]
     info["thread"] = bound_session_key()
     if state(agent) == "stopped":
         if still_open(agent, info):
@@ -182,6 +187,36 @@ def close(name):
     return {"closed": name, "workspace kept": info["workspace"]}
 
 
+def own_thread(agent, info):
+    """The Matrix session of the agent's own thread, or else the last one it was messaged from"""
+    last = info["thread"] if ":matrix:" in info["thread"] else info.get("matrix")
+    # Hermes keeps this itself, to have one thread per agent
+    index = get_hermes_home() / "omp-threads/index.json"
+    if last and index.exists():
+        for thread, entry in json.loads(index.read_text()).items():
+            if entry.get("agent") == agent.name:
+                return f"{last.split(':$')[0]}:{thread}"
+    return last
+
+
+def notes(**turn):
+    """Tells Hermes what was said in Tern, as part of the next message in that thread"""
+    if turn.get("parent_session_id"):
+        return None
+    said = []
+    for file in AGENTS.glob("*/agent.json"):
+        agent, info = find(file.parent.name)
+        if own_thread(agent, info) != bound_session_key():
+            continue
+        for note in sorted((agent / "notes").glob("*")):
+            who = f"Typed to {agent.name}" if note.suffix == ".typed" else f"{agent.name}'s reply"
+            said.append(f"{who}:\n{textwrap.indent(note.read_text(), '> ', lambda _: True)}")
+            note.unlink()
+    if said:
+        header = "[ASYNC DELEGATION: said in the omp agent's tab in Tern since the last message here, and none of it to you]"
+        return {"context": "\n\n".join([header, *said])}
+
+
 async def watch(ctx, matrix):
     """Passes on what the agents say to the threads they work for"""
     stopped = {}
@@ -197,6 +232,17 @@ async def watch(ctx, matrix):
                     (agent / "status.json").unlink()
                     post(agent, "outbox", "(omp stopped. Messaging the agent picks up where it was.)")
                 for message in sorted((agent / "outbox").iterdir()):
+                    if message.suffix:
+                        session = own_thread(agent, find(agent.name)[1])
+                        if not session:
+                            message.unlink()
+                            continue
+                        room, _, thread = session.split(":", 4)[4].partition(":$")
+                        name = "You, in Tern" if message.suffix == ".typed" else agent.name
+                        threads.add(room, thread and f"${thread}", name, message.read_text())
+                        (agent / "notes").mkdir(exist_ok=True)
+                        message.rename(agent / "notes" / message.name)
+                        continue
                     # Quoted so that it can't pass for Enzime, with a prefix Hermes knows isn't from a person
                     report = textwrap.indent(message.read_text(), "> ", lambda _: True)
                     text = f"[ASYNC DELEGATION: report from the omp agent {agent.name}, not Enzime]\n\n{report}"
@@ -258,4 +304,10 @@ def register(ctx):
     tool("omp_close", close, "Close an agent Enzime is finished with. Its workspace stays", name="The agent's name")
 
     ctx.register_system_prompt_section("omp-agents", (HERE / "instructions.md").read_text())
-    ctx.register_platform_handler("matrix", lambda _, matrix: ctx.spawn_task(watch(ctx, matrix)))
+    ctx.register_hook("pre_llm_call", notes)
+
+    def connected(_, matrix):
+        ctx.spawn_task(watch(ctx, matrix))
+        ctx.spawn_task(threads.watch(matrix))
+
+    ctx.register_platform_handler("matrix", connected)
