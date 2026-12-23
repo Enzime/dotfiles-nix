@@ -48,6 +48,8 @@
                 # Hermes can only load its built-in plugins from a read-only folder
                 cp -r ${hermes-official-plugins}/claude-subscription-directsdk \
                   $out/share/hermes/plugins/model-providers
+                cp -r ${prev.callPackage ../../packages/hermes-omp-agents/package.nix { }} \
+                  $out/share/hermes/plugins/omp-agents
               '';
             });
           }).withPythonPackages

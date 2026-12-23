@@ -1,0 +1,3 @@
+name: omp-agents
+version: "1"
+description: Run omp agents, each in its own jj workspace and Tern tab
