@@ -2,6 +2,7 @@
   lib,
   stdenvNoCC,
   bun,
+  omp,
 }:
 
 stdenvNoCC.mkDerivation {
@@ -15,11 +16,14 @@ stdenvNoCC.mkDerivation {
     ];
   };
 
-  # Without omp, with its extension API faked
+  # Without omp, which crashes in the macOS build sandbox: its extension API is
+  # faked, but the reader the guard loads is the real one from omp's source
   doCheck = true;
   nativeCheckInputs = [ bun ];
   checkPhase = ''
     runHook preCheck
+    mkdir -p node_modules/@oh-my-pi
+    ln -s ${omp.src}/packages/utils node_modules/@oh-my-pi/pi-utils
     bun test
     runHook postCheck
   '';

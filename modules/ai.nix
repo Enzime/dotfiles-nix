@@ -48,7 +48,6 @@
 
       ompConfig = (pkgs.formats.yaml { }).generate "omp-config.yml" {
         modelRoles.default = "anthropic/claude-opus-5-6:high";
-        edit.mode = "hashline";
         contextFiles.extra = [ "AGENTS.local.md" ];
         dev.autoqaConsent = "denied";
         setupVersion = 3;
@@ -102,7 +101,7 @@
 
       home.file.".omp/agent/extensions/jj-workspace-guard.ts".source =
         pkgs.callPackage ../packages/omp-jj-workspace-guard/package.nix
-          { };
+          { inherit omp; };
 
       # Sticky so subagents follow it too; the guard extension enforces it for `edit` and `write`
       home.file.".omp/agent/RULES.md".text = ''
