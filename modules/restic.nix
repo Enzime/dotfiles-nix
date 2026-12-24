@@ -89,8 +89,6 @@
           # The key to this machine's secrets, which clan puts back when installing
           config.clan.core.vars.age.secretLocation
         ];
-
-        extraBackupArgs = [ "-vv" ];
       };
     };
 }
