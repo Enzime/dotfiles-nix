@@ -30,7 +30,6 @@ in
           "result*"
           ".DS_Store"
           ".claude"
-          ".sprite"
           "/AGENTS.local.md"
         ];
 

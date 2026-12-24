@@ -74,7 +74,7 @@
           tuicr
           ;
 
-        inherit (pkgs) herdr sprites;
+        inherit (pkgs) herdr;
 
         inherit claude-code omp;
       };
