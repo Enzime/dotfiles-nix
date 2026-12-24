@@ -46,6 +46,14 @@
           pkgs.stdenv.hostPlatform.isLinux;
       });
 
+      ompConfig = (pkgs.formats.yaml { }).generate "omp-config.yml" {
+        modelRoles.default = "anthropic/claude-opus-5-6:high";
+        edit.mode = "hashline";
+        contextFiles.extra = [ "AGENTS.local.md" ];
+        dev.autoqaConsent = "denied";
+        setupVersion = 3;
+      };
+
       herdrAssets = "${pkgs.herdr.src}/src/integration/assets";
 
       herdr-claude-hook = pkgs.writeShellApplication {
@@ -96,6 +104,14 @@
       # Sticky so subagents follow it too; the guard extension enforces it for `edit` and `write`
       home.file.".omp/agent/RULES.md".text = ''
         - In a jj repo, make changes in a separate jj workspace, never the default one: reuse one already made for the task (`jj workspace list`), otherwise `jj git fetch` and `jj workspace add <path> --name <name> -r 'trunk()'` beside the repo's existing workspaces, then work there by absolute path.
+      '';
+
+      # Copied rather than linked, as omp locks and rewrites it when a setting
+      # changes, like omp's own Home Manager module; such changes last until the
+      # next switch
+      home.activation.ompConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        run mkdir -p "$HOME/.omp/agent"
+        run install -m 600 ${ompConfig} "$HOME/.omp/agent/config.yml"
       '';
 
       home.file.".claude/hooks/herdr-agent-state.sh".source =
