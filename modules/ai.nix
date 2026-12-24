@@ -53,6 +53,8 @@
         dev.autoqaConsent = "denied";
         setupVersion = 3;
         startup.setupWizard = false;
+        # Nix updates omp
+        startup.checkUpdate = false;
       };
 
       herdrAssets = "${pkgs.herdr.src}/src/integration/assets";
