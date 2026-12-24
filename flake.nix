@@ -73,7 +73,7 @@
   inputs.i3-ws.inputs.flake-parts.follows = "flake-parts";
   inputs.i3-ws.inputs.nixpkgs.follows = "nixpkgs";
 
-  inputs.jjui.url = "github:idursun/jjui/pull/799/merge";
+  inputs.jjui.url = "github:idursun/jjui";
   inputs.jjui.inputs.flake-parts.follows = "flake-parts";
   inputs.jjui.inputs.nixpkgs.follows = "nixpkgs";
 

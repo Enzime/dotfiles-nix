@@ -313,16 +313,15 @@
         ]
       },
       "locked": {
-        "lastModified": 1798081331,
+        "lastModified": 1798094031,
         "narHash": "sha256-HofzV7MNijAiSAqqW5cjVPs6yf2QPf+/MgMZZhr9MHo=",
         "owner": "idursun",
         "repo": "jjui",
-        "rev": "e032ee47dad52ebb2d076c587bc4d086ab1ee317",
+        "rev": "56e5d672b2e44f48a40cd03a9aaeded92576fd0f",
         "type": "github"
       },
       "original": {
         "owner": "idursun",
-        "ref": "pull/799/merge",
         "repo": "jjui",
         "type": "github"
       }
