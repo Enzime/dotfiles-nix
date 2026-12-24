@@ -52,6 +52,7 @@
         contextFiles.extra = [ "AGENTS.local.md" ];
         dev.autoqaConsent = "denied";
         setupVersion = 3;
+        startup.setupWizard = false;
       };
 
       herdrAssets = "${pkgs.herdr.src}/src/integration/assets";
