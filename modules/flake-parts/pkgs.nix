@@ -5,7 +5,10 @@
     {
       _module.args.pkgs = import inputs.nixpkgs {
         inherit system;
-        overlays = [ (import ../../overlays/terraform.nix) ];
+        overlays = [
+          (import ../../overlays/actionlint.nix)
+          (import ../../overlays/terraform.nix)
+        ];
       };
     };
 }
