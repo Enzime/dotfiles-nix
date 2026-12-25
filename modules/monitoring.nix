@@ -194,10 +194,7 @@
       };
 
       # Grafana used to be served at http://gaia/grafana/
-      services.nginx.virtualHosts.gaia.locations."/" = {
-        return = "301 https://${hostname}/";
-        extraConfig = tailnetOnly;
-      };
+      services.nginx.virtualHosts.gaia.locations."/".return = "301 https://${hostname}/";
 
       # Otherwise nginx answers names without a vhost or certificate with the first vhost's certificate
       services.nginx.virtualHosts."_" = {
