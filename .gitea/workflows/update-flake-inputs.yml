@@ -14,6 +14,13 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.HYPERBOT_GITEA_TOKEN }}
+      # Just before the open bump PRs are made again, so this doesn't leave them broken
+      - name: Reset next-staging to main if nothing is waiting
+        env:
+          GITEA_TOKEN: ${{ secrets.HYPERBOT_GITEA_TOKEN }}
+          GITEA_URL: ${{ github.server_url }}
+          GITEA_REPO: ${{ github.repository }}
+        run: nix run .#gitea-reset-next-staging
       - name: Update flake inputs
         uses: Mic92/update-flake-inputs-gitea@main
         with:

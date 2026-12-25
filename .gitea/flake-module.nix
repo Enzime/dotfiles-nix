@@ -60,7 +60,8 @@
             refs+=("$waiting:refs/heads/$branch")
           fi
 
-          if ! git push --atomic origin "''${refs[@]}"; then
+          # The lease keeps this from undoing a reset, as next-staging's old commits contain main's
+          if ! git push --atomic --force-with-lease="next-staging:$staging" origin "''${refs[@]}"; then
             # Fine if a PR merged in the meantime, as that has queued another run
             git fetch origin
             [ "$(git rev-parse origin/next-staging)" != "$staging" ]
@@ -77,6 +78,47 @@
               body: "Everything that was waiting on `next-staging`, which has started over from `main`. Fix the conflicts, then merge. If `flake.lock` conflicts by then, keep `next-staging` for the inputs both changed.\n\n```\n\($conflicts)\n```"
             }' | curl -sS --fail-with-body -H "Authorization: token $GITEA_TOKEN" -H "Content-Type: application/json" \
               -d @- "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls" | jq -r '.html_url // .' >&2
+            exit 1
+          fi
+        '';
+      };
+
+      packages.gitea-reset-next-staging = pkgs.writeShellApplication {
+        name = "gitea-reset-next-staging";
+        runtimeInputs = builtins.attrValues {
+          inherit (pkgs)
+            curl
+            git
+            gnugrep
+            jq
+            ;
+        };
+        text = ''
+          git fetch --prune origin
+          staging=$(git rev-parse origin/next-staging)
+
+          if ! git diff --quiet origin/main "$staging"; then
+            echo "Not resetting next-staging, as changes are waiting on it"
+            exit 0
+          fi
+
+          if ! prs=$(curl -sS --fail-with-body -H "Authorization: token $GITEA_TOKEN" \
+            "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls?state=open&base_branch=next-staging&limit=50"); then
+            echo "Not resetting next-staging, as its open PRs can't be listed: $prs"
+            exit 0
+          fi
+
+          # Any other PR would have to be rebased by hand, and a full page could be hiding one
+          if ! jq -e 'length < 50 and all(.[]; .user.login == "hyperbot" and (.head.label | startswith("update-")))' <<< "$prs" > /dev/null; then
+            echo "Not resetting next-staging, as PRs other than bumps are open"
+            exit 0
+          fi
+
+          # The lease refuses this if a PR merged in the meantime
+          result=$(git push --porcelain --force-with-lease="next-staging:$staging" origin origin/main:refs/heads/next-staging) || true
+          echo "$result"
+          # Only a missing permission needs fixing, the next run tries again after anything else
+          if grep -qF "hook declined" <<< "$result"; then
             exit 1
           fi
         '';
