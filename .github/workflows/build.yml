@@ -4,13 +4,47 @@ on:
       - main
       - next
 
-# Only the latest next is worth building, but build every main
+# Queue the runs of next, but build every main immediately. GitHub sends an
+# email for every cancelled run, so nothing here may cancel one: without
+# queue: max, a new run cancels the one already waiting.
 concurrency:
   group: build-${{ github.ref_name == 'next' && 'next' || github.run_id }}
-  cancel-in-progress: true
+  cancel-in-progress: false
+  queue: max
 
 jobs:
+  # next is often pushed several times in a row and only the latest is worth
+  # building. Skip the build if next was replaced while this run was queued, or
+  # in the 10 minutes after that.
+  settle:
+    if: github.ref_name == 'next'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      replaced: ${{ steps.check.outputs.replaced }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Prints nothing if next was deleted, which counts as replaced
+        run: |
+          for wait in 0 10m; do
+            sleep "$wait"
+            if ! latest=$(timeout 1m gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/next" \
+              --jq '.[] | select(.ref == "refs/heads/next").object.sha'); then
+              echo "::warning::Couldn't check next, assuming it's still current"
+            elif [[ "$latest" != "$GITHUB_SHA" ]]; then
+              echo "next is now ${latest:-deleted}, skipping the build"
+              echo "replaced=true" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+
   build:
+    needs: settle
+    # main skips settle, which would skip this too without !cancelled()
+    if: ${{ !cancelled() && needs.settle.outputs.replaced != 'true' }}
     timeout-minutes: 7200
 
     strategy:
