@@ -1,5 +1,9 @@
 self: super: {
   ranger = super.ranger.overrideAttrs (old: {
+    # REMOVEME when https://github.com/NixOS/nixpkgs/pull/607165 reaches `nixpkgs-unstable`
+    pname =
+      assert old.pname == "ranger";
+      "ranger-fm";
     propagatedBuildInputs = (old.propagatedBuildInputs or [ ]) ++ [ super.xclip ];
 
     patches = (old.patches or [ ]) ++ [
