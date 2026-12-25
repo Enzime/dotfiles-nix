@@ -1,22 +1,22 @@
 name: Squash next branch
 on:
-  pull_request:
-    types: [closed]
-    branches: [next-staging]
+  push:
+    branches:
+      - next-staging
   workflow_dispatch:
+# Only the last queued run is kept, so the final squash always starts after the final push
+concurrency:
+  group: squash-next
+  cancel-in-progress: false
 jobs:
   squash-next:
     runs-on: nix
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.merged }}
     steps:
       - uses: actions/checkout@v4
         with:
+          # Run the script from main, not from bumps that merged by themselves
+          ref: main
           fetch-depth: 0
           token: ${{ secrets.HYPERBOT_GITEA_TOKEN }}
       - name: Squash next-staging into next
-        env:
-          GITEA_TOKEN: ${{ secrets.HYPERBOT_GITEA_TOKEN }}
-          GITEA_URL: ${{ github.server_url }}
-          GITEA_REPO: ${{ github.repository }}
-          MERGED_BRANCH: ${{ github.event.pull_request.head.label }}
         run: nix run .#gitea-squash-next

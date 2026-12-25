@@ -4,32 +4,46 @@
     {
       packages.gitea-squash-next = pkgs.writeShellApplication {
         name = "gitea-squash-next";
-        runtimeInputs = builtins.attrValues { inherit (pkgs) curl git; };
+        runtimeInputs = [ pkgs.git ];
         text = ''
           git config user.name hyperbot
           git config user.email hyperbot@enzim.ee
 
-          git fetch origin main next-staging
+          git fetch --prune origin
 
-          if ! git merge-base --is-ancestor origin/main origin/next-staging; then
-            echo "next-staging is behind main, waiting for rebase-next"
-          elif git diff --quiet origin/main origin/next-staging; then
-            echo "No tree differences between main and next-staging, resetting next to main"
-            git push origin origin/main:refs/heads/next --force
-          else
-            # Squash all changes into a single commit on top of main
-            squashed=$(git commit-tree "origin/next-staging^{tree}" -p origin/main -m "flake: bump inputs")
-            git push origin "$squashed:refs/heads/next" --force
-          fi
+          for _ in 1 2 3; do
+            # Empty if next doesn't exist yet
+            NEXT_REF=$(git rev-parse --quiet --verify origin/next || true)
 
-          # Updates are paused while next-rebase is open, so start a run once it merges
-          if [ "$MERGED_BRANCH" = next-rebase ]; then
-            curl -sS --fail-with-body -X POST \
-              -H "Authorization: token $GITEA_TOKEN" \
-              -H "Content-Type: application/json" \
-              -d '{"ref":"main"}' \
-              "$GITEA_URL/api/v1/repos/$GITEA_REPO/actions/workflows/update-flake-inputs.yml/dispatches"
-          fi
+            if ! git merge-base --is-ancestor origin/main origin/next-staging; then
+              echo "next-staging is behind main, waiting for rebase-next"
+              exit 0
+            elif [ -n "$NEXT_REF" ] && git merge-base --is-ancestor origin/main "$NEXT_REF" \
+              && git diff --quiet "$NEXT_REF" origin/next-staging; then
+              # GitHub builds next each time it changes
+              echo "next already matches next-staging"
+              exit 0
+            elif git diff --quiet origin/main origin/next-staging; then
+              echo "No tree differences between main and next-staging, resetting next to main"
+              squashed=origin/main
+            else
+              # Squash all changes into a single commit on top of main
+              squashed=$(git commit-tree "origin/next-staging^{tree}" -p origin/main -m "flake: bump inputs")
+            fi
+
+            git push --force-with-lease="next:$NEXT_REF" origin "$squashed:refs/heads/next" && exit 0
+
+            # Only start over if next moved, such as when rebase-next resets it
+            git fetch --prune origin
+            if [ "$(git rev-parse --quiet --verify origin/next || true)" = "$NEXT_REF" ]; then
+              echo "next hasn't moved, so the push failed for another reason" >&2
+              exit 1
+            fi
+            echo "next moved in the meantime, starting over"
+          done
+
+          echo "next moved during every try, giving up" >&2
+          exit 1
         '';
       };
 
