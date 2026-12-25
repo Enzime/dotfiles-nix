@@ -51,6 +51,11 @@
                   url = "https://github.com/DenaturedEnzime/hermes-agent/commit/c93e8de5f190e89f8844b131786732010e735936.patch";
                   hash = "sha256-fpzQK3bfrkcfcfLg2UfP7zedhW8Tu+tdkWl/uZN8Oec=";
                 })
+                (prev.fetchpatch {
+                  name = "approval-explanation.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/884752b55633ce8288c9ee2104a96759683e94c9.patch";
+                  hash = "sha256-Rt1cJ/lAP4hjkr+N9TSy+XBdlioWrW3uDgnJGqu6WuE=";
+                })
               ];
 
               postInstall = old.postInstall + ''
