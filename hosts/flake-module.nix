@@ -15,6 +15,7 @@ in
           android
           display-follow
           gaming
+          hermes
           laptop
           lan-mouse
           personal
