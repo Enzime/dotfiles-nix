@@ -14,13 +14,36 @@
           rev = "f8af18119e300bcc4bc6afaa49058ece21fc52d2";
           hash = "sha256-V6LdAeAgj6EB5lCLenZ4pzUrlJnXBUJDvNTmzm4h33w=";
         };
+
+        matrixPatches = [
+          (prev.fetchpatch {
+            name = "matrix-verified-devices.patch";
+            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/38f296acb955320182894e07311dd94637097353.patch";
+            hash = "sha256-g70Lr2MV72Q6Lp/DXneZn5eeuWso/00LCaS1OZvud48=";
+          })
+          (prev.fetchpatch {
+            name = "matrix-typed-approvals.patch";
+            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/67000cdf5becf4daeb839901d8070a672ea4ebd1.patch";
+            hash = "sha256-/5YHaxQGKmiTx+nvSQjoz5VIcs5vMe0Z5H3I/TwZBpI=";
+          })
+          (prev.fetchpatch {
+            name = "matrix-pinned-identities.patch";
+            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/17eb767f6043d8b1d3240ab5423b69645283fdec.patch";
+            hash = "sha256-g0Oub9ppIUclyOe7H7jbJvq7VpG1YfgyP1E9lk/+BZQ=";
+          })
+        ];
       in
       {
         hermes-agent =
           (hermes-agent.override {
             hermes-agent-unwrapped = hermes-agent.unwrapped.overridePythonAttrs (old: {
+              patches = (old.patches or [ ]) ++ matrixPatches;
+
               postInstall = old.postInstall + ''
                 chmod -R u+w $out/share/hermes/plugins
+
+                # The package copies these from the unpatched source, and they're the ones Hermes loads
+                cp -r plugins $out/share/hermes
 
                 # Hermes can only load its built-in plugins from a read-only folder
                 cp -r ${hermes-official-plugins}/claude-subscription-directsdk \
