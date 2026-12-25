@@ -7,6 +7,7 @@
     ./firefox-addons.nix
     ./formatter.nix
     ./glove80.nix
+    ./hermes-agent.nix
     ./lib.nix
     ./pkgs.nix
     ./terranix.nix
