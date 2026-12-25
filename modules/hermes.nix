@@ -55,6 +55,13 @@
           extra_usage_reserve_percent = "97";
         };
 
+        plugins.enabled = [ "omp-agents" ];
+        plugins.entries.omp-agents.allow_gateway_injection = true;
+        skills.disabled = [
+          "claude-code"
+          "codex"
+        ];
+
         matrix.catch_up_window_seconds = 86400;
         # Hermes only trusts devices verified with this identity, whatever the server says mine is. Has
         # to be updated after resetting it. Sable shows it as `sender_identity.master_key` in the
