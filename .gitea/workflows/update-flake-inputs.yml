@@ -14,24 +14,14 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.HYPERBOT_GITEA_TOKEN }}
-      - name: Skip if next-rebase PR is open
-        id: check_rebase
+      # Just before the open bump PRs are made again, so this doesn't leave them broken
+      - name: Reset next-staging to main if nothing is waiting
         env:
           GITEA_TOKEN: ${{ secrets.HYPERBOT_GITEA_TOKEN }}
           GITEA_URL: ${{ github.server_url }}
           GITEA_REPO: ${{ github.repository }}
-        shell: nix shell nixpkgs#curl nixpkgs#jq --command bash -e {0}
-        run: |
-          count=$(curl -s \
-            -H "Authorization: token $GITEA_TOKEN" \
-            "$GITEA_URL/api/v1/repos/$GITEA_REPO/pulls?state=open&base_branch=next-staging" \
-            | jq -r '[.[] | select(.head.ref == "next-rebase")] | length')
-          if [ "$count" -gt 0 ]; then
-            echo "next-rebase PR is open; skipping flake updates this cycle"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: nix run .#gitea-reset-next-staging
       - name: Update flake inputs
-        if: steps.check_rebase.outputs.skip != 'true'
         uses: Mic92/update-flake-inputs-gitea@main
         with:
           gitea-token: ${{ secrets.HYPERBOT_GITEA_TOKEN }}
