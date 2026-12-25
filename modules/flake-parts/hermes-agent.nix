@@ -69,6 +69,8 @@
                   $out/share/hermes/plugins/model-providers
                 cp -r ${prev.callPackage ../../packages/hermes-omp-agents/package.nix { }} \
                   $out/share/hermes/plugins/omp-agents
+                cp -r ${prev.callPackage ../../packages/hermes-approval-risks/package.nix { }} \
+                  $out/share/hermes/plugins/approval-risks
               '';
             });
           }).withPythonPackages

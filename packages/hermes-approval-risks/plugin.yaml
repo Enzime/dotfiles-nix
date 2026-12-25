@@ -1,0 +1,3 @@
+name: approval-risks
+version: "1"
+description: Say how risky a command is when Hermes asks for approval to run it
