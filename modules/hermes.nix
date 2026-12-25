@@ -7,6 +7,8 @@
       ...
     }:
     let
+      me = "@enzime:nixos.dev";
+
       hermes-gateway = pkgs.writeShellApplication {
         name = "hermes-gateway";
         text = ''
@@ -16,8 +18,13 @@
           unset TERN_PANE TERN_PANE_SOCKET TERN_WINDOW_KEY TERN_WINDOW_SOCKET
 
           export PATH="${config.environment.systemPath}"
+          export MATRIX_HOMESERVER=https://agents.enzim.ee
+          export MATRIX_DM_AUTO_THREAD=true
+          # Added with `security add-generic-password -s hermes-matrix -a hermes -w`
+          MATRIX_ACCESS_TOKEN=$(/usr/bin/security find-generic-password -s hermes-matrix -w)
+          export MATRIX_ACCESS_TOKEN
 
-          # `hermes` starts its own gateway if it can't find one, which this replaces
+          # `hermes` starts a gateway without Matrix if it can't find one, which this replaces
           exec ${lib.getExe pkgs.hermes-agent} gateway run --external-supervisor --replace
         '';
       };
@@ -48,7 +55,20 @@
           extra_usage_reserve_percent = "97";
         };
 
+        matrix.catch_up_window_seconds = 86400;
+        # Hermes only trusts devices verified with this identity, whatever the server says mine is. Has
+        # to be updated after resetting it. Sable shows it as `sender_identity.master_key` in the
+        # encryption details of my own messages
+        matrix.master_keys.${me} = "t8lvljzGcpXlsZKJ/tHp6cq8jHxcwqEciLoF73RUnt8";
+
         approvals.mode = "smart";
+      };
+
+      # Overrides `~/.hermes/.env`, except between a change to these in that file and Hermes's next turn.
+      # `matrix.master_keys` still applies then, and turns on encryption as well
+      environment.etc."hermes/.env".text = lib.generators.toKeyValue { } {
+        MATRIX_ALLOWED_USERS = me;
+        MATRIX_E2EE_MODE = "required";
       };
 
       # Runs Hermes in a Tern tab, which gives it Tern's Full Disk Access, and ends when it does
