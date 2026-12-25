@@ -25,6 +25,12 @@
     {
       environment.systemPackages = [ pkgs.hermes-agent ];
 
+      # Matrix's encryption needs it, and its weaknesses aren't considered exploitable in practice:
+      # https://matrix.org/blog/2024/08/libolm-deprecation/
+      nixpkgs.config.permittedInsecurePackages = builtins.attrValues {
+        hermes-agent = "olm-3.2.16";
+      };
+
       # Overrides `~/.hermes/config.yaml`, which Hermes writes to itself
       environment.etc."hermes/config.yaml".source = (pkgs.formats.yaml { }).generate "hermes.yaml" {
         model.provider = "claude-subscription-directsdk-experimental";
