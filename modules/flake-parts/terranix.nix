@@ -21,11 +21,6 @@
         ...
       }:
       {
-        _module.args.pkgs = import inputs.nixpkgs {
-          inherit system;
-          overlays = [ (import ../../overlays/terraform.nix) ];
-        };
-
         packages.tf = pkgs.opentofu.withPlugins (
           p:
           builtins.attrValues {

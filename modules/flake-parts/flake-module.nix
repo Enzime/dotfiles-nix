@@ -8,6 +8,7 @@
     ./formatter.nix
     ./glove80.nix
     ./lib.nix
+    ./pkgs.nix
     ./terranix.nix
     ./vm.nix
   ];
