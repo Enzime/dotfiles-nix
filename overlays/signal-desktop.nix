@@ -1,6 +1,6 @@
 self: super: {
   # Unticking "Automatically download updates" makes Signal expire 30 days after
-  # the upstream release instead of 90, even though nixpkgs disables the updater
+  # the upstream release instead of 60, even though nixpkgs disables the updater
   #
   # Ignore the setting for the expiration and hide the checkbox
   #
@@ -12,11 +12,11 @@ self: super: {
       super.signal-desktop.overrideAttrs (old: {
         patches =
           # Changes the same lines as the patch below
-          builtins.filter (patch: baseNameOf patch != "force-90-days-expiration.patch") old.patches ++ [
+          builtins.filter (patch: baseNameOf patch != "force-60-days-expiration.patch") old.patches ++ [
             (super.fetchpatch {
               name = "signal-desktop-ignore-auto-download-update-setting.patch";
-              url = "https://github.com/DenaturedEnzime/Signal-Desktop/commit/ddd12347d3f58ba435821b48ab61d9beee92cbda.patch";
-              hash = "sha256-jBOHVkrIR78hV6wa/uvbz6hmExaSO5Ow+wjtJ35YaWk=";
+              url = "https://github.com/DenaturedEnzime/Signal-Desktop/commit/58a958abe680a043a96057ce818e275bee1e7414.patch";
+              hash = "sha256-BbQH5CJCK+oUea658ZB2Cmlq43A/gtunaVHi7QJcLTA=";
             })
           ];
       });
