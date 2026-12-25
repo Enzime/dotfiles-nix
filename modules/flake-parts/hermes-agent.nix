@@ -32,12 +32,26 @@
             hash = "sha256-g0Oub9ppIUclyOe7H7jbJvq7VpG1YfgyP1E9lk/+BZQ=";
           })
         ];
+
+        skillsPatches = [
+          # https://github.com/NousResearch/hermes-agent/pull/110270
+          (prev.fetchpatch {
+            name = "skills-writable.patch";
+            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/138ec08db4a0a280aaee2751783643d827348127.patch";
+            hash = "sha256-tFQ4FcZCqblQ1qAB3P2OR8R8O984VWlvYgvYHz6WvU4=";
+          })
+          (prev.fetchpatch {
+            name = "skills-update-read-only.patch";
+            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/c93e8de5f190e89f8844b131786732010e735936.patch";
+            hash = "sha256-fpzQK3bfrkcfcfLg2UfP7zedhW8Tu+tdkWl/uZN8Oec=";
+          })
+        ];
       in
       {
         hermes-agent =
           (hermes-agent.override {
             hermes-agent-unwrapped = hermes-agent.unwrapped.overridePythonAttrs (old: {
-              patches = (old.patches or [ ]) ++ matrixPatches;
+              patches = (old.patches or [ ]) ++ matrixPatches ++ skillsPatches;
 
               postInstall = old.postInstall + ''
                 chmod -R u+w $out/share/hermes/plugins
