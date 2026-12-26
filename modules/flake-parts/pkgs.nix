@@ -1,14 +1,13 @@
-{ inputs, ... }:
+{
+  self,
+  inputs,
+  self-lib,
+  ...
+}:
 {
   perSystem =
     { system, ... }:
     {
-      _module.args.pkgs = import inputs.nixpkgs {
-        inherit system;
-        overlays = [
-          (import ../../overlays/actionlint.nix)
-          (import ../../overlays/terraform.nix)
-        ];
-      };
+      _module.args.pkgs = import inputs.nixpkgs ({ inherit system; } // self-lib.nixpkgsArgs self);
     };
 }

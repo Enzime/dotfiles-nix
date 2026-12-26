@@ -198,20 +198,15 @@
             }]' $out/west.yml
           '';
 
-      # Packages firmware for the bootloader's Bluetooth DFU. Nordic's licence
-      # is unfree, and `ecdsa` is only used to sign packages, which the
-      # bootloader doesn't check, and is marked insecure (CVE-2024-23342)
-      adafruit-nrfutil =
-        (import inputs.nixpkgs {
-          inherit (pkgs.stdenv.hostPlatform) system;
-          config.allowUnfreePredicate = pkg: lib.getName pkg == "adafruit-nrfutil";
-        }).adafruit-nrfutil.overridePythonAttrs
-          (old: {
-            dependencies = builtins.filter (dep: (dep.pname or null) != "ecdsa") old.dependencies;
-            pythonRemoveDeps = [ "ecdsa" ];
-            # Most of the tests cover signing
-            doCheck = false;
-          });
+      # Packages firmware for the bootloader's Bluetooth DFU. `ecdsa` is only used
+      # to sign packages, which the bootloader doesn't check, and is marked
+      # insecure (CVE-2024-23342)
+      adafruit-nrfutil = pkgs.adafruit-nrfutil.overridePythonAttrs (old: {
+        dependencies = builtins.filter (dep: (dep.pname or null) != "ecdsa") old.dependencies;
+        pythonRemoveDeps = [ "ecdsa" ];
+        # Most of the tests cover signing
+        doCheck = false;
+      });
     in
     {
       # Each half's bootloader only writes the UF2 blocks with its own family ID,
