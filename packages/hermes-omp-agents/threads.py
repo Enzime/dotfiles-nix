@@ -181,10 +181,16 @@ def in_matrix(source):
     return source.platform.value == "matrix" and not source.detached_route
 
 
+def as_typed(text):
+    """Without what the apps add for the model"""
+    # The contents of files, which come along when sending a message again
+    return re.split(r"\n+--- (?:Context Warnings|Attached Context) ---\n", text)[0]
+
+
 def add_typed(source, client, text, attachments):
     client = client or {}
     where = CLIENTS.get(client.get("kind")) or f"in {client.get('name', 'another app')}"
-    text = " ".join(filter(None, [text, attachments and "(with an attachment)"]))
+    text = " ".join(filter(None, [as_typed(text), attachments and "(with an attachment)"]))
     add(source.chat_id, source.thread_id, f"You, {where}", text)
 
 
