@@ -4,13 +4,23 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 
+// How long it has to be idle before it closes its tab, to free the memory. `__init__.py` opens it again for a message
+const IDLE = 4 * 60 * 60_000;
+const TERN = "/Applications/Tern.app/Contents/MacOS/tern";
+
+// Shared with its subagents, as I can talk to one while the main session is idle
+let idleSince = Date.now();
+const sessions = new Map<ExtensionAPI, ExtensionContext>();
+
 // Tern leaves the environment out when it brings a tab back, but it does bring back the same session
 function findAgent(session?: string) {
 	const agents = path.join(os.homedir(), ".local/state/omp-agents");
-	return fs.globSync("*/session", { cwd: agents })
+	const found = fs.globSync("*/session", { cwd: agents })
 		.map(file => path.join(agents, file))
 		.filter(file => fs.readFileSync(file, "utf8") === session)
-		.map(file => path.dirname(file))[0];
+		.map(file => path.dirname(file));
+	// Two can have the same one, after a `/resume` in one of their tabs
+	return found.find(dir => dir === process.env.OMP_AGENT_DIR) ?? found[0];
 }
 
 export default function (pi: ExtensionAPI) {
@@ -18,6 +28,7 @@ export default function (pi: ExtensionAPI) {
 	let takenOver = false;
 	let report: NodeJS.Timeout | undefined;
 	let lastSaid = 0;
+	let closing = false;
 
 	// Its subagents load this too, and so could an omp that isn't one of Hermes's agents
 	const isAgent = (ctx: ExtensionContext) => ctx.agent.kind === "main" && !!process.env.OMP_AGENT_DIR;
@@ -28,7 +39,10 @@ export default function (pi: ExtensionAPI) {
 		fs.writeFileSync(path.join(dir, "omp.draft"), text);
 		fs.renameSync(path.join(dir, "omp.draft"), path.join(dir, file));
 	};
-	const status = (state: string) => put("status.json", JSON.stringify({ pid: process.pid, state, takenOver }));
+	const status = (state: string) => {
+		idleSince = Date.now();
+		put("status.json", JSON.stringify({ pid: process.pid, state, takenOver }));
+	};
 	// `.typed` and `.reply` go straight to its Matrix thread, anything else to Hermes
 	const say = (text: string, kind = "") => {
 		lastSaid = Math.max(Date.now(), lastSaid + 1);
@@ -38,12 +52,58 @@ export default function (pi: ExtensionAPI) {
 		const session = ctx.sessionManager.getSessionFile();
 		if (isAgent(ctx) && session) put("session", session);
 	};
+	const inUse = (dir: string, ctx: ExtensionContext) =>
+		// A subagent's background job isn't in the main session's list
+		[...sessions.values()].some(
+			session => !session.isIdle() || session.hasPendingMessages() || session.getAsyncJobSnapshot()?.running.length,
+		) ||
+		ctx.getPendingPlanReview() ||
+		// Has a marker for an attached image, and a space after removing one
+		ctx.ui.getEditorText().trim() ||
+		// Made by hand, to keep this agent open or all of them
+		["keep", "../keep"].some(file => fs.existsSync(path.join(dir, file)));
+
+	// Whether it or a subagent runs a service in its workspace that would end when omp does
+	const holdsService = async (dir: string, ctx: ExtensionContext) => {
+		// From the agent's own folder, so that it asks about the same services as this omp uses
+		const { code, stdout } = await pi.exec("omp", ["ps", "--json", "--dir", ctx.cwd], { cwd: dir, timeout: 30_000 });
+		if (code) return true;
+		for (const { scope, units } of JSON.parse(stdout).reports) {
+			// omp's own, some of which always have a lease
+			if (scope.kind === "global") continue;
+			for (const { state, leases, policy } of units) {
+				// Ones that have ended keep theirs
+				if (policy.hold === "leases" && leases > 0 && state !== "exited" && state !== "failed") return true;
+			}
+		}
+		return false;
+	};
+
+	const closeIfIdle = async (dir: string, ctx: ExtensionContext) => {
+		if (inUse(dir, ctx)) idleSince = Date.now();
+		if (Date.now() - idleSince < IDLE) return;
+		if (await holdsService(dir, ctx)) idleSince = Date.now();
+		// Something may have happened meanwhile
+		else if (!closing && !inUse(dir, ctx) && Date.now() - idleSince >= IDLE) {
+			fs.rmSync(path.join(dir, "status.json"), { force: true });
+			// From here on, messages stay in the inbox for the omp that's opened next
+			closing = true;
+			const { code } = await pi
+				.exec(TERN, ["close", process.env.TERN_PANE!], { timeout: 30_000 })
+				.catch(() => ({ code: 1 }));
+			if (!code) return;
+			closing = false;
+			status(ctx.isIdle() ? "idle" : "working");
+		}
+	};
 	pi.on("session_switch", saveSession);
 	pi.on("session_branch", saveSession);
 
 	pi.on("session_start", (event, ctx) => {
+		sessions.set(pi, ctx);
 		if (ctx.agent.kind !== "main") return;
-		const dir = process.env.OMP_AGENT_DIR || findAgent(ctx.sessionManager.getSessionFile());
+		// By its session first. A new agent's isn't known yet
+		const dir = findAgent(ctx.sessionManager.getSessionFile()) || process.env.OMP_AGENT_DIR;
 		if (!dir) return;
 		process.env.OMP_AGENT_DIR = dir;
 		saveSession(event, ctx);
@@ -53,31 +113,43 @@ export default function (pi: ExtensionAPI) {
 		status("idle");
 		if (!ctx.models.current()) say("(omp doesn't know that model, so it can't do anything.)");
 
+		if (process.env.TERN_PANE) ctx.setInterval(() => closeIfIdle(dir, ctx), 60_000);
 		ctx.setInterval(() => {
+			if (closing) return;
 			for (const name of fs.readdirSync(path.join(dir, "inbox")).sort()) {
 				const file = path.join(dir, "inbox", name);
+				if (name.startsWith(".") || !fs.lstatSync(file).isFile()) continue;
 				const text = fs.readFileSync(file, "utf8");
 				fs.unlinkSync(file);
 				takenOver = false;
+				// omp still counts as idle until the turn starts
+				idleSince = Date.now();
 				pi.sendUserMessage(text);
 			}
 		}, 500);
 	});
 
 	pi.on("input", (event, ctx) => {
+		idleSince = Date.now();
 		// Commands, such as ones changing a setting, aren't me talking to it
 		if (event.source !== "interactive" || /^(\/[\w:.-]+(\s|$)|[!$])/.test(event.text) || !isAgent(ctx)) return;
 		takenOver = true;
 		say([event.text, event.images?.length && "(with an image)"].filter(Boolean).join(" "), ".typed");
 	});
 
+	pi.on("session_shutdown", () => {
+		sessions.delete(pi);
+	});
+
 	pi.on("agent_start", (_event, ctx) => {
+		idleSince = Date.now();
 		if (!isAgent(ctx)) return;
 		if (report) ctx.clearTimer(report);
 		status("working");
 	});
 
 	pi.on("agent_end", (event, ctx) => {
+		idleSince = Date.now();
 		if (!isAgent(ctx) || (event.willContinue && !event.awaitingAsyncWork)) return;
 		status("idle");
 
