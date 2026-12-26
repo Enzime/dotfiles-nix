@@ -24,6 +24,13 @@
           MATRIX_ACCESS_TOKEN=$(/usr/bin/security find-generic-password -s hermes-matrix -w)
           export MATRIX_ACCESS_TOKEN
 
+          # The Webapp's login. `hermes webapp password` can't change it, as that saves to config.yaml, which
+          # these override. Without it, only the Webapp stays off
+          export HERMES_DASHBOARD_BASIC_AUTH_USERNAME=${config.system.primaryUser}
+          HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH=$(/usr/bin/security find-generic-password -s hermes-webapp-password-hash -w || true)
+          HERMES_DASHBOARD_BASIC_AUTH_SECRET=$(/usr/bin/security find-generic-password -s hermes-webapp-secret -w || true)
+          export HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH HERMES_DASHBOARD_BASIC_AUTH_SECRET
+
           # `hermes` starts a gateway without Matrix if it can't find one, which this replaces
           exec ${lib.getExe pkgs.hermes-agent} gateway run --external-supervisor --replace
         '';
