@@ -30,8 +30,8 @@ TERN = "/Applications/Tern.app/Contents/MacOS/tern"
 GRACE = 30
 EMAIL = "denatured@enzim.ee"
 BOT = {"user.name": "Denatured Enzime", "user.email": EMAIL}
-# Has jj refuse to push new commits by anyone else
-ONLY_BOT = f'~(author_email(exact:"{EMAIL}") & committer_email(exact:"{EMAIL}"))'
+# Has jj refuse to push new commits by anyone else. Those in trunk are only new to a fork that's behind
+ONLY_BOT = f'~::trunk() & ~(author_email(exact:"{EMAIL}") & committer_email(exact:"{EMAIL}"))'
 
 # A process ID from before the Mac last started may belong to something else by now
 BOOTED = time.time() - time.clock_gettime(time.CLOCK_MONOTONIC)
