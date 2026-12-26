@@ -501,6 +501,7 @@ def register(ctx):
     ctx.register_hook("pre_llm_call", notes)
     ctx.register_hook("pre_llm_call", partial(threads.typed, ctx))
     threads.watch_corrections()
+    threads.watch_answers()
 
     def connected(_, matrix):
         ctx.spawn_task(watch(ctx, matrix))

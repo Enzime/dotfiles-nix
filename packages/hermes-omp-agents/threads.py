@@ -17,10 +17,12 @@ from agent.reply_delivery import reply_admission
 from gateway import session_busy_controls
 from gateway.platforms.base import SendResult
 from gateway.session_automation import wake_route_envelope
+from gateway.session_controls import AuthorityConnection
 from gateway.session_ingress import viewer_turn
 from hermes_cli.plugin_session import _turn_authority
 from hermes_constants import get_hermes_home
 from persistence.conversation.messages import NewMessage
+from tools.clarify_tool import _clean_answer
 
 OUTBOX = get_hermes_home() / "thread-outbox"
 # Claude refuses conversations that don't start with a user message. Hermes's apps don't show this one
@@ -38,6 +40,8 @@ CLIENTS = {
 }
 
 posting = asyncio.Lock()
+# While Hermes is given an answer from another app
+answering = asyncio.Lock()
 # Of its own, as saving can take a minute if the database is locked
 saving = asyncio.Lock()
 # How many parts of a long message were already posted
@@ -142,6 +146,11 @@ async def post(matrix):
                 sent.pop(file, None)
 
 
+async def post_soon(matrix):
+    # Without waiting long if Matrix is unreachable
+    await asyncio.wait({asyncio.ensure_future(post(matrix))}, timeout=5)
+
+
 def unsaved(session_key):
     """The room, thread and user of each message for the thread's session that isn't in it yet"""
     messages = [message for _, message in waiting() + waiting(".posted") if message.get("user")]
@@ -214,6 +223,42 @@ def watch_corrections():
     session_busy_controls.correct = copied
 
 
+def watch_answers():
+    """Copies answers to Hermes's questions from another app, as those don't start a turn either"""
+    answer = AuthorityConnection.respond_clarify
+
+    @functools.wraps(answer)
+    async def copied(app, ref, params):
+        app.authority.authorize(app.actor, ref, "session:respond")
+        session = app.authority.sessions[ref.session_id]
+        # Hermes forgets the question once it's answered
+        _, prompt = session.controls.pending.get(str(params.get("prompt_id")), (None, None))
+        async with answering:
+            result = await answer(app, ref, params)
+            taken = prompt and result["status"] == "resolved" and in_matrix(session.source)
+            # A list if it takes several choices, and empty if I skipped it
+            said = taken and _clean_answer(params["answer"], prompt["multi_select"])
+            if said:
+                add_typed(session.source, app.client, said if isinstance(said, str) else ", ".join(said), None)
+        if said and connection:
+            await post_soon(connection[1])
+        return result
+
+    AuthorityConnection.respond_clarify = copied
+
+
+def hold_questions(matrix):
+    """Keeps a question below my answer to the one before it"""
+
+    async def send(**question):
+        async with answering:
+            pass
+        await post_soon(matrix)
+        return await type(matrix).send_clarify(matrix, **question)
+
+    matrix.send_clarify = send
+
+
 def take_replies(matrix):
     """Keeps replies below the messages they answer, as Hermes gives up on them after a few minutes"""
 
@@ -244,5 +289,6 @@ async def watch(matrix):
     global connection
     connection = asyncio.get_running_loop(), matrix
     take_replies(matrix)
+    hold_questions(matrix)
     # Separately, so that a slow save doesn't hold up what's posted
     await asyncio.gather(repeat(post, matrix), repeat(save_posted, matrix))
