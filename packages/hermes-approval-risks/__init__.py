@@ -35,10 +35,11 @@ MAX_DANGERS = 3
 LEVELS = "low", "medium", "high"
 # Also finds clientSecret and APIKey, and rather hides an author too many
 SECRET_KEY = re.compile(r"pass|pwd|secret|token|credential|cookie|auth|(api|private|access|account|encryption|signing)[-_ ]?key", re.IGNORECASE)
-# os.environ["X_PASSWORD"] = "...", but never something that could run
+# os.environ["X_PASSWORD"] = "..." or headers["Authorization"] = "Bearer ...", but only a value without other spaces,
+# escapes or shell syntax, as that could be code. A single word can still be a command
 SECRET_ITEM = re.compile(
     rf"""(?P<name>\[\s*(?P<quote>["'])(?=[^"'\n]{{0,100}}(?:{SECRET_KEY.pattern}))[^"'\n]*+(?P=quote)\s*\]\s*=\s*)"""
-    r"""[bfru]{0,2}(?P<end>"{3}|'{3}|"|')(?:\\[^\n$`]|(?!(?P=end)|\$\()[^\\\n`{]){1,500}+(?P=end)""",
+    r"""[bfru]{0,2}(?P<end>"{3}|'{3}|"|')(?:(?:Bearer|Basic|token) )?+(?:(?!(?P=end))[^\s\\;&|<>(){}$`]){1,500}+(?P=end)""",
     re.IGNORECASE,
 )
 
