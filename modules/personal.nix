@@ -1,5 +1,6 @@
 {
   imports = [
+    "amphetamine"
     "graphical"
     "i18n"
     "ios"
@@ -13,16 +14,8 @@
 
       programs.mas = {
         enable = true;
-        packages = {
-          Amphetamine = 937984704;
-          Flighty = 1358823008;
-        };
+        packages.Flighty = 1358823008;
         update = false;
-      };
-
-      launchd.user.agents.amphetamine = {
-        command = ''"/Applications/Amphetamine.app/Contents/MacOS/Amphetamine"'';
-        serviceConfig.RunAtLoad = true;
       };
     };
 
