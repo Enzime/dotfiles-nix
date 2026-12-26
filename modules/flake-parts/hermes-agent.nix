@@ -31,6 +31,11 @@
             url = "https://github.com/DenaturedEnzime/hermes-agent/commit/17eb767f6043d8b1d3240ab5423b69645283fdec.patch";
             hash = "sha256-g0Oub9ppIUclyOe7H7jbJvq7VpG1YfgyP1E9lk/+BZQ=";
           })
+          (prev.fetchpatch {
+            name = "matrix-dollars.patch";
+            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a3f71c56f4064d6edad42918273b676b1ab3a9c5.patch";
+            hash = "sha256-E+pLZS1rxTu38i+a0VZEAkVup+GHEHi8TXr75Y/iV2Q=";
+          })
         ];
 
         skillsPatches = [
