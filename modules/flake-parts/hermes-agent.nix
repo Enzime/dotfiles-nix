@@ -56,6 +56,21 @@
                   url = "https://github.com/DenaturedEnzime/hermes-agent/commit/884752b55633ce8288c9ee2104a96759683e94c9.patch";
                   hash = "sha256-Rt1cJ/lAP4hjkr+N9TSy+XBdlioWrW3uDgnJGqu6WuE=";
                 })
+                (prev.fetchpatch {
+                  name = "approval-shows-everything.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/d718d4ddd75129cb843ae7eeb4f966b6074ddd9b.patch";
+                  hash = "sha256-MjEI2h6MaVm1wCtnafR4YFqnvsZO3Smr3ZJu16ZJ9iE=";
+                })
+                (prev.fetchpatch {
+                  name = "matrix-code-as-written.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/8349715976a9bfc7983dde8e0f4681e54d1ec9dc.patch";
+                  hash = "sha256-f7+TwMv1oHwnexR0U4U7IEcxWrJ0CF+jkczVDA9W9U8=";
+                })
+                (prev.fetchpatch {
+                  name = "approval-typed-fences.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/c35c94b36d1db65ba68e362915397c313c084347.patch";
+                  hash = "sha256-7wqK7kzzs4fK6Y1Pp4AYiZf3TnuyndSsa1HaE2EJq9Q=";
+                })
               ];
 
               postInstall = old.postInstall + ''
