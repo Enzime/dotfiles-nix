@@ -25,6 +25,12 @@ self: super: {
         url = "https://github.com/DenaturedEnzime/mac-display-input-follow/commit/36c8a4cd37441871b627d1328963a55477c8ae15.patch";
         hash = "sha256-dy5pfLMooK4PSH9oPIODEEEsmwAz8BPqIQj5yw6epTQ=";
       })
+      # Adds `manageBuiltin`
+      (super.fetchpatch {
+        name = "control-the-built-in-display.patch";
+        url = "https://github.com/DenaturedEnzime/mac-display-input-follow/commit/69ce9987f1321499d11dd960efaf50dd6e828624.patch";
+        hash = "sha256-SpfLfY3lDwl8wbGGOOg1sqoLAiXGL9wRD+mfaSM52Z4=";
+      })
     ];
 
     nativeBuildInputs = [ super.swift ];

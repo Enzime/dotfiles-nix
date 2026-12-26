@@ -16,17 +16,23 @@
           # missing, so only restart it after a crash
           KeepAlive.SuccessfulExit = false;
           ProcessType = "Background";
+          # Stopping it turns displays back on, which can take over 10 seconds each
+          ExitTimeOut = 60;
           # Rotated to `display-follow.log.1` past 5 MiB
           StandardOutPath = "${config.users.users.${user}.home}/Library/Logs/display-follow.log";
           StandardErrorPath = "${config.users.users.${user}.home}/Library/Logs/display-follow.log";
         };
       };
 
-      # BetterDisplay's "Auto-connect all displays when no connected displays
-      # left" turns every display back on after display-follow turns off the
-      # last one. A running BetterDisplay picks up the change straight away
-      system.defaults.CustomUserPreferences."pro.betterdisplay.BetterDisplay".connectAllOnNoneLeft =
-        false;
+      system.defaults.CustomUserPreferences."pro.betterdisplay.BetterDisplay" = {
+        # "Auto-connect all displays when no connected displays left" turns every
+        # display back on after display-follow turns off the last one. A running
+        # BetterDisplay picks up the change straight away
+        connectAllOnNoneLeft = false;
+        # Only turns the built-in screen back on with the setting above, so
+        # `manageBuiltin` does this instead
+        disconnectBuiltInOnExternal = false;
+      };
     };
 
   homeModule =
@@ -44,6 +50,8 @@
         # Turn off the last display too, leaving the Mac with no display while
         # both Dells show other inputs
         allowNoDisplays = true;
+        # Keep the built-in screen off while a Dell is plugged in and switched on
+        manageBuiltin = true;
         monitors = [
           # Right monitor, on the built-in HDMI port
           {
