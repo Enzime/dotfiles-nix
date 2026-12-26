@@ -5,6 +5,7 @@ Every agent has a folder with the messages going to it (`inbox`) and coming back
 """
 
 import asyncio
+import fcntl
 import inspect
 import json
 import logging
@@ -35,12 +36,24 @@ ONLY_BOT = f'~(author_email(exact:"{EMAIL}") & committer_email(exact:"{EMAIL}"))
 # A process ID from before the Mac last started may belong to something else by now
 BOOTED = time.time() - time.clock_gettime(time.CLOCK_MONOTONIC)
 
+# How many times to try opening a closed agent for the same message
+TRIES = 3
+# For each message, how often its agent was opened for it, when to try again, and what went wrong
+tried = {}
+
 
 def run(*command):
     result = subprocess.run(command, capture_output=True, text=True, timeout=300)
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or f"{command[0]} failed")
     return result.stdout
+
+
+def lock(file):
+    """Between processes too, as an old Hermes can still be running when a new one starts"""
+    handle = file.open("w")
+    fcntl.flock(handle, fcntl.LOCK_EX)
+    return handle
 
 
 def post(agent, box, text):
@@ -77,6 +90,21 @@ def linked(agent):
     return False
 
 
+def owns_tab(agent, info):
+    """Whether it's still the agent's tab, as Tern can give its number to another one after a restart"""
+    session = (agent / "session").read_text() if (agent / "session").exists() else None
+    # Fails if its window is gone
+    tern = subprocess.run([TERN, "inspect", "--window", info["window"], "--json"], capture_output=True, text=True)
+    for pane in json.loads(tern.stdout)["panes"] if tern.returncode == 0 else []:
+        if pane["pane"] == info["block"]:
+            args = " ".join(pane["args"] or [])
+            if f"OMP_AGENT_DIR={agent} " in args:
+                return True
+            # A tab Tern brought back only has the session, and at first only in its arguments
+            return bool(session) and (session in args or pane["omp_session_file"] == session)
+    return False
+
+
 def still_open(agent, info):
     """Whether its omp is running, even if it lost touch with Hermes"""
     session = agent / "session"
@@ -87,21 +115,23 @@ def still_open(agent, info):
     tab = subprocess.run(
         [TERN, "process", str(info["block"]), "--window", info["window"], "--json"], capture_output=True, text=True
     )
-    return tab.returncode == 0 and (json.loads(tab.stdout)["foreground"] or {}).get("name") == "omp"
+    omp = tab.returncode == 0 and (json.loads(tab.stdout)["foreground"] or {}).get("name") == "omp"
+    return omp and owns_tab(agent, info)
 
 
 def open_tab(agent, info, *arguments):
+    (agent / "status.json").unlink(missing_ok=True)
     clients = json.loads(run(TERN, "inspect", "--json"))["clients"]
     windows = sorted(c["window"] for c in clients if c["kind"] == "window" and c["window"] != "quick")
     info["window"] = windows[0] if windows else ""
-    sessions = json.loads(run(TERN, "ls", "--json", "--window", info["window"]))["sessions"]
-    kind = "tab" if any(session["name"] == "Agents" for session in sessions) else "session"
-
-    (agent / "status.json").unlink(missing_ok=True)
-    tab = run(
-        *(TERN, "new", kind, "Agents", "--window", info["window"], "--json", "--cwd", info["workspace"]),
-        *("--", "env", f"OMP_AGENT_DIR={agent}", "omp", "-e", str(AGENTS / "agent.ts"), *arguments),
-    )
+    # Or several at once would each make the session
+    with lock(AGENTS / "lock"):
+        sessions = json.loads(run(TERN, "ls", "--json", "--window", info["window"]))["sessions"]
+        kind = "tab" if any(session["name"] == "Agents" for session in sessions) else "session"
+        tab = run(
+            *(TERN, "new", kind, "Agents", "--window", info["window"], "--json", "--cwd", info["workspace"]),
+            *("--", "env", f"OMP_AGENT_DIR={agent}", "omp", "-e", str(AGENTS / "agent.ts"), *arguments),
+        )
     info["block"] = json.loads(tab)["block"]
     (agent / "agent.json").write_text(json.dumps(info))
 
@@ -146,27 +176,54 @@ def start(name, repo, task, model=None, as_enzime=False):
     return {"started": name, "workspace": str(workspace)}
 
 
+def reopen(agent, info):
+    for _ in range(GRACE * 2):
+        if state(agent) != "stopped":
+            return
+        if not still_open(agent, info):
+            break
+        # It may just be closing
+        time.sleep(0.5)
+    else:
+        raise RuntimeError(
+            "Its omp is still open but lost touch with Hermes, and reopening it could interrupt it, "
+            "so Enzime has to quit omp in that tab first"
+        )
+    # Such as one that shows why omp didn't start
+    if owns_tab(agent, info):
+        close_tab(info)
+    open_tab(agent, info, "--resume", (agent / "session").read_text())
+
+
 def send(name, message):
-    agent, info = find(name)
-    # Replies go to whoever asked last, which could be me in Hermes's own tab
-    if ":matrix:" in info["thread"]:
-        info["matrix"] = info["thread"]
-    info["thread"] = bound_session_key()
-    if state(agent) == "stopped":
-        if still_open(agent, info):
-            if not linked(agent):
-                raise RuntimeError(
-                    "Its omp is still open but lost touch with Hermes, and reopening it could interrupt it. "
-                    "Once Enzime quits omp in that tab, messaging the agent reopens it"
-                )
-        elif not (agent / "session").exists():
+    with lock(find(name)[0] / "lock"):
+        agent, info = find(name)
+        stopped = state(agent) == "stopped"
+        if stopped and not (agent / "session").exists():
             raise RuntimeError("It stopped before it had a session to go back to")
-        else:
-            close_tab(info)
-            open_tab(agent, info, "--resume", (agent / "session").read_text())
-    (agent / "agent.json").write_text(json.dumps(info))
-    post(agent, "inbox", message)
+        # Replies go to whoever asked last, which could be me in Hermes's own tab
+        if ":matrix:" in info["thread"]:
+            info["matrix"] = info["thread"]
+        info["thread"] = bound_session_key()
+        (agent / "agent.json").write_text(json.dumps(info))
+        post(agent, "inbox", message)
+        if stopped:
+            try:
+                reopen(agent, info)
+            except Exception as error:
+                raise RuntimeError(f"{error}. The message is kept and tried again, so don't repeat it") from error
     return {"sent": name}
+
+
+def closed(agent):
+    """Its status is removed right before it closes itself, or by `watch` some time after a crash"""
+    return (agent / "session").exists() and not (agent / "status.json").exists()
+
+
+def newest(agent):
+    """The last message waiting for it, leaving out other files such as .DS_Store"""
+    files = (agent / "inbox").glob("[!.]*")
+    return max((file for file in files if file.is_file() and not file.is_symlink()), default=None)
 
 
 def list_agents():
@@ -176,15 +233,30 @@ def list_agents():
         status = state(agent)
         if status == "stopped" and still_open(agent, info):
             status = "open, but out of touch with Hermes"
+        elif closed(agent):
+            status = "closed"
+            session = Path((agent / "session").read_text())
+            if session.exists():
+                # The last thing omp does is note in there that it's exiting
+                status += time.strftime(" since %Y-%m-%d %H:%M", time.localtime(session.stat().st_mtime))
         agents[agent.name] = {"state": status, "workspace": info["workspace"]}
     return agents
 
 
 def close(name):
-    agent, info = find(name)
-    # Before its tab, so that `watch` doesn't report it as stopped
-    shutil.rmtree(agent)
-    close_tab(info)
+    # Or it could be opened again meanwhile
+    with lock(find(name)[0] / "lock"):
+        agent, info = find(name)
+        own = owns_tab(agent, info)
+        if not own and still_open(agent, info):
+            raise RuntimeError(
+                "Nothing was closed, as its omp is still running but its tab couldn't be found. It may just be "
+                "exiting, so try again in a few seconds. If that doesn't help, Enzime has to quit omp there first"
+            )
+        # Before its tab, so that `watch` doesn't report it as stopped
+        shutil.rmtree(agent)
+        if own:
+            close_tab(info)
     return {"closed": name, "workspace kept": info["workspace"]}
 
 
@@ -230,8 +302,12 @@ async def watch(ctx, matrix):
                 if not (agent / "status.json").exists() or state(agent) != "stopped":
                     stopped.pop(agent, None)
                 elif time.monotonic() - stopped.setdefault(agent, time.monotonic()) > GRACE:
+                    waiting = newest(agent)
+                    # `open_closed` opens it for that now, or says that it gave up
+                    handled = waiting and (agent / "session").exists() and tried.get(waiting, [0])[0] <= TRIES
                     (agent / "status.json").unlink()
-                    post(agent, "outbox", "(omp stopped. Messaging the agent picks up where it was.)")
+                    if not handled:
+                        post(agent, "outbox", "(omp stopped. Messaging the agent picks up where it was.)")
                 for message in sorted((agent / "outbox").iterdir()):
                     if message.suffix:
                         session = own_thread(agent, find(agent.name)[1])
@@ -260,6 +336,29 @@ async def watch(ctx, matrix):
                     message.unlink()
             except Exception:
                 logging.getLogger(__name__).exception("Couldn't pass on what %s said", agent.name)
+
+
+def open_closed():
+    """Opens the closed agents that have messages waiting, whoever put them there"""
+    for file in AGENTS.glob("*/agent.json"):
+        agent = file.parent
+        message = newest(agent)
+        if not message or not closed(agent):
+            continue
+        tries, again, problem = tried.get(message, (0, 0, "it stops before it reads them"))
+        if tries > TRIES or time.monotonic() < again:
+            continue
+        # Before opening it, as that can work and omp still stop before it reads the message
+        tried[message] = tries + 1, time.monotonic() + GRACE, problem
+        if tries == TRIES:
+            notice = f"omp couldn't take its messages: {problem}. They're kept, so don't repeat them"
+            post(agent, "outbox", f"({notice}. Any new message tries again.)")
+            continue
+        try:
+            with lock(agent / "lock"):
+                reopen(*find(agent.name))
+        except Exception as error:
+            tried[message] = tries + 1, time.monotonic() + GRACE, str(error)
 
 
 def register(ctx):
@@ -320,5 +419,7 @@ def register(ctx):
     def connected(_, matrix):
         ctx.spawn_task(watch(ctx, matrix))
         ctx.spawn_task(threads.watch(matrix))
+        # After that one, which says which connection is the current one
+        ctx.spawn_task(threads.repeat(lambda _: asyncio.to_thread(open_closed), matrix))
 
     ctx.register_platform_handler("matrix", connected)
