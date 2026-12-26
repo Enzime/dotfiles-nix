@@ -152,7 +152,7 @@ def near_secrets(words, folder):
     if not folder:
         return "which files these are, as the folder isn't known"
     if any(len(word) > MAX_PATH for word in words) or sum(1 + len(separators.findall(word)) for word in words) > MAX_NAMES:
-        return "what all of these files are, as there are too many or their names are too long"
+        return "whether it names files that may hold secrets, as it's too long to check"
     if any("file:" in word.lower() for word in words):
         return "which file its address opens"
     names = {}
