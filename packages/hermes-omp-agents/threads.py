@@ -22,6 +22,7 @@ from gateway.session_ingress import viewer_turn
 from hermes_cli.plugin_session import _turn_authority
 from hermes_constants import get_hermes_home
 from persistence.conversation.messages import NewMessage
+from session_rules.turns import describe_skill_invocation
 from tools.clarify_tool import _clean_answer
 
 OUTBOX = get_hermes_home() / "thread-outbox"
@@ -184,7 +185,9 @@ def in_matrix(source):
 def as_typed(text):
     """Without what the apps add for the model"""
     # The contents of files, which come along when sending a message again
-    return re.split(r"\n+--- (?:Context Warnings|Attached Context) ---\n", text)[0]
+    text = re.split(r"\n+--- (?:Context Warnings|Attached Context) ---\n", text)[0]
+    # The prompt that a command to load a skill is turned into
+    return describe_skill_invocation(text, separator=" ") or text
 
 
 def add_typed(source, client, text, attachments):
@@ -203,8 +206,8 @@ def typed(ctx, **_):
     elsewhere.add(message)
     # As it was typed, since Hermes's hooks only get it with notes for the model added
     said = _turn_authority().persistence.admissions.get(admission_id=message).payload
-    # What the app wrote itself, or a command it turned into a prompt
-    if "kind" in said.get("display_v1", {}) or said["text"].startswith("[IMPORTANT: The user has invoked"):
+    # What the app wrote itself
+    if "kind" in said.get("display_v1", {}):
         return
     add_typed(session.source, ctx.turn_client(), said["text"], "attachments_v1" in said)
     if connection:
