@@ -119,7 +119,7 @@ def understood(answer, doubt, redact):
     def texts(key):
         value = answer.get(key)
         values = value if isinstance(value, list) else [value]
-        return [redact(text).strip() for text in values if isinstance(text, str) and text.strip()]
+        return [redact(text).strip() for text in values if isinstance(text, str) and re.search(r"\w", text)]
 
     level = "".join(texts("risk")).lower()
     result = Assessment(
