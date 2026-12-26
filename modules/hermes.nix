@@ -7,7 +7,12 @@
       ...
     }:
     let
-      me = "@enzime:nixos.dev";
+      # My accounts, which Hermes only takes orders from when the device is verified with the identity
+      # here, whatever the server says mine is. Has to be updated after resetting it. Sable shows it as
+      # `sender_identity.master_key` in the encryption details of my own messages
+      masterKeys = {
+        "@enzime:nixos.dev" = "t8lvljzGcpXlsZKJ/tHp6cq8jHxcwqEciLoF73RUnt8";
+      };
 
       hermes-gateway = pkgs.writeShellApplication {
         name = "hermes-gateway";
@@ -70,10 +75,7 @@
         ];
 
         matrix.catch_up_window_seconds = 86400;
-        # Hermes only trusts devices verified with this identity, whatever the server says mine is. Has
-        # to be updated after resetting it. Sable shows it as `sender_identity.master_key` in the
-        # encryption details of my own messages
-        matrix.master_keys.${me} = "t8lvljzGcpXlsZKJ/tHp6cq8jHxcwqEciLoF73RUnt8";
+        matrix.master_keys = masterKeys;
 
         # How long its questions wait for my answer, which is 90 seconds by default
         agent.clarify_timeout = 3600;
@@ -86,7 +88,7 @@
       # Overrides `~/.hermes/.env`, except between a change to these in that file and Hermes's next turn.
       # `matrix.master_keys` still applies then, and turns on encryption as well
       environment.etc."hermes/.env".text = lib.generators.toKeyValue { } {
-        MATRIX_ALLOWED_USERS = me;
+        MATRIX_ALLOWED_USERS = lib.concatStringsSep "," (lib.attrNames masterKeys);
         MATRIX_E2EE_MODE = "required";
       };
 
