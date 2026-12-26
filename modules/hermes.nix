@@ -24,6 +24,13 @@
           MATRIX_ACCESS_TOKEN=$(/usr/bin/security find-generic-password -s hermes-matrix -w)
           export MATRIX_ACCESS_TOKEN
 
+          # The Webapp's login. `hermes webapp password` can't change it, as that saves to config.yaml, which
+          # these override. Without it, only the Webapp stays off
+          export HERMES_DASHBOARD_BASIC_AUTH_USERNAME=${config.system.primaryUser}
+          HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH=$(/usr/bin/security find-generic-password -s hermes-webapp-password-hash -w || true)
+          HERMES_DASHBOARD_BASIC_AUTH_SECRET=$(/usr/bin/security find-generic-password -s hermes-webapp-secret -w || true)
+          export HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH HERMES_DASHBOARD_BASIC_AUTH_SECRET
+
           # `hermes` starts a gateway without Matrix if it can't find one, which this replaces
           exec ${lib.getExe pkgs.hermes-agent} gateway run --external-supervisor --replace
         '';
@@ -67,6 +74,11 @@
         # to be updated after resetting it. Sable shows it as `sender_identity.master_key` in the
         # encryption details of my own messages
         matrix.master_keys.${me} = "t8lvljzGcpXlsZKJ/tHp6cq8jHxcwqEciLoF73RUnt8";
+
+        # How long its questions wait for my answer, which is 90 seconds by default
+        agent.clarify_timeout = 3600;
+        # The same for its approval requests, which are denied after 5 minutes by default
+        approvals.timeout = 3600;
 
         approvals.mode = "smart";
       };
