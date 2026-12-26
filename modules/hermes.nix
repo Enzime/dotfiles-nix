@@ -68,6 +68,11 @@
         # encryption details of my own messages
         matrix.master_keys.${me} = "t8lvljzGcpXlsZKJ/tHp6cq8jHxcwqEciLoF73RUnt8";
 
+        # How long its questions wait for my answer, which is 90 seconds by default
+        agent.clarify_timeout = 3600;
+        # The same for its approval requests, which are denied after 5 minutes by default
+        approvals.timeout = 3600;
+
         approvals.mode = "smart";
       };
 
