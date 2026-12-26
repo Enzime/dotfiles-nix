@@ -13,21 +13,30 @@
       cfg = config.services.matrix-synapse;
       db = cfg.settings.database.args;
       listener = lib.head cfg.settings.listeners;
+
+      # None of them are admins
+      users = [
+        "enzime"
+        "hermes"
+      ];
     in
     {
       imports = [
         {
           config = lib.optionalAttrs (options ? clan) {
-            clan.core.vars.generators.matrix-hermes = {
-              files.password = { };
-              runtimeInputs = [
-                pkgs.coreutils
-                pkgs.xkcdpass
-              ];
-              script = ''
-                xkcdpass --numwords 6 --delimiter - --count 1 | tr -d "\n" > "$out"/password
-              '';
-            };
+            clan.core.vars.generators = lib.genAttrs' users (
+              user:
+              lib.nameValuePair "matrix-${user}" {
+                files.password = { };
+                runtimeInputs = [
+                  pkgs.coreutils
+                  pkgs.xkcdpass
+                ];
+                script = ''
+                  xkcdpass --numwords 6 --delimiter - --count 1 | tr -d "\n" > "$out"/password
+                '';
+              }
+            );
           };
         }
       ];
@@ -35,7 +44,7 @@
       services.matrix-synapse.enable = true;
       services.matrix-synapse.settings = {
         server_name = "agents.enzim.ee";
-        # Where my own account is
+        # Where my other account is
         federation_domain_whitelist = [ "nixos.dev" ];
         # Other servers try port 8448 without this
         serve_server_wellknown = true;
@@ -48,16 +57,19 @@
       };
 
       # Only sets the password when it creates the account
-      systemd.services.matrix-synapse.serviceConfig.ExecStartPost = "+${
-        lib.concatStringsSep " " [
-          (lib.getExe' cfg.package "register_new_matrix_user")
-          "--config ${cfg.configFile}"
-          "--exists-ok"
-          "--no-admin"
-          "--user hermes"
-          "--password-file ${config.clan.core.vars.generators.matrix-hermes.files.password.path}"
-        ]
-      }";
+      systemd.services.matrix-synapse.serviceConfig.ExecStartPost = map (
+        user:
+        "+${
+          lib.concatStringsSep " " [
+            (lib.getExe' cfg.package "register_new_matrix_user")
+            "--config ${cfg.configFile}"
+            "--exists-ok"
+            "--no-admin"
+            "--user ${user}"
+            "--password-file ${config.clan.core.vars.generators."matrix-${user}".files.password.path}"
+          ]
+        }"
+      ) users;
 
       services.postgresql.enable = true;
       services.postgresql.ensureUsers = [ { name = db.user; } ];
