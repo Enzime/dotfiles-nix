@@ -18,6 +18,13 @@ self: super: {
         url = "https://github.com/Enzime/mac-display-input-follow/commit/e30e51c7455c25ca10a98795de60b5759b237672.patch";
         hash = "sha256-SjKzoAQa911qB/IHUU93tmm3rLRI3ZfSX71GpV5cKGA=";
       })
+      # Dells switched off with their button stay connected, which left windows
+      # on a dark screen
+      (super.fetchpatch {
+        name = "treat-a-switched-off-monitor-as-away.patch";
+        url = "https://github.com/DenaturedEnzime/mac-display-input-follow/commit/36c8a4cd37441871b627d1328963a55477c8ae15.patch";
+        hash = "sha256-dy5pfLMooK4PSH9oPIODEEEsmwAz8BPqIQj5yw6epTQ=";
+      })
     ];
 
     nativeBuildInputs = [ super.swift ];
