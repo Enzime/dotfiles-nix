@@ -1,6 +1,7 @@
 {
   darwinModule =
     {
+      options,
       config,
       user,
       pkgs,
@@ -14,6 +15,20 @@
         "Enable Triggers" = 1;
         "Icon Style" = 13;
         "Lower Icon Opacity" = 1;
+        "Trigger Data" = [
+          {
+            Name = "Home";
+            Enabled = true;
+            # Wi-Fi network, whose name is added as `SSID` when importing
+            TypeIDs = [ "2" ];
+            AllowSysSleepOnClsdDisp = false;
+            # Any `AllowScreenSaver` allows the screen saver, even `false`. Without it
+            # these do nothing, but Amphetamine adds them when it starts, so without
+            # them every deploy would find a difference and restart it
+            "Screen Saver Delay" = 5;
+            "Screen Saver Exceptions" = [ ];
+          }
+        ];
       };
 
       importSettings = pkgs.writers.writePython3Bin "import-amphetamine-settings" { } ''
@@ -29,9 +44,14 @@
 
         DOMAIN = "com.if.Amphetamine"
 
-        user, agent, settings_file = sys.argv[1:]
+        user, agent, settings_file, ssid_file = sys.argv[1:]
         with open(settings_file) as file:
             settings = json.load(file)
+        with open(ssid_file) as file:
+            ssid = file.read().removesuffix("\n")
+        if not ssid.strip():
+            sys.exit(f"{ssid_file} is blank")
+        settings["Trigger Data"][0]["SSID"] = ssid
         uid = str(pwd.getpwnam(user).pw_uid)
         service = f"gui/{uid}/{agent}"
 
@@ -106,6 +126,18 @@
       '';
     in
     {
+      imports = [
+        {
+          config = lib.optionalAttrs (options ? clan) {
+            clan.core.vars.generators.amphetamine = {
+              prompts.ssid.description = "Name of the Wi-Fi network at home";
+              prompts.ssid.persist = true;
+              files.ssid.neededFor = "activation";
+            };
+          };
+        }
+      ];
+
       programs.mas.packages.Amphetamine = 937984704;
 
       launchd.user.agents.amphetamine = {
@@ -119,6 +151,7 @@
           ${user} \
           ${config.launchd.user.agents.amphetamine.serviceConfig.Label} \
           ${pkgs.writers.writeJSON "amphetamine-settings.json" settings} \
+          ${config.clan.core.vars.generators.amphetamine.files.ssid.path} \
           || echo "warning: Amphetamine's settings weren't updated" >&2
       '';
     };
