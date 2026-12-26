@@ -68,8 +68,16 @@
           extra_usage_reserve_percent = "97";
         };
 
-        plugins.enabled = [ "omp-agents" ];
+        plugins.enabled = [
+          "omp-agents"
+          "approval-risks"
+        ];
         plugins.entries.omp-agents.allow_gateway_injection = true;
+        # Opus refuses to rate a lot of the riskier commands
+        auxiliary.approval_risk = {
+          provider = "claude-subscription-directsdk-experimental";
+          model = "sonnet";
+        };
         skills.disabled = [
           "claude-code"
           "codex"

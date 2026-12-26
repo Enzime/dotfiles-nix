@@ -14,49 +14,49 @@
           rev = "f8af18119e300bcc4bc6afaa49058ece21fc52d2";
           hash = "sha256-V6LdAeAgj6EB5lCLenZ4pzUrlJnXBUJDvNTmzm4h33w=";
         };
-
-        matrixPatches = [
-          (prev.fetchpatch {
-            name = "matrix-verified-devices.patch";
-            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/38f296acb955320182894e07311dd94637097353.patch";
-            hash = "sha256-g70Lr2MV72Q6Lp/DXneZn5eeuWso/00LCaS1OZvud48=";
-          })
-          (prev.fetchpatch {
-            name = "matrix-typed-approvals.patch";
-            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/67000cdf5becf4daeb839901d8070a672ea4ebd1.patch";
-            hash = "sha256-/5YHaxQGKmiTx+nvSQjoz5VIcs5vMe0Z5H3I/TwZBpI=";
-          })
-          (prev.fetchpatch {
-            name = "matrix-pinned-identities.patch";
-            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/17eb767f6043d8b1d3240ab5423b69645283fdec.patch";
-            hash = "sha256-g0Oub9ppIUclyOe7H7jbJvq7VpG1YfgyP1E9lk/+BZQ=";
-          })
-          (prev.fetchpatch {
-            name = "matrix-dollars.patch";
-            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a3f71c56f4064d6edad42918273b676b1ab3a9c5.patch";
-            hash = "sha256-E+pLZS1rxTu38i+a0VZEAkVup+GHEHi8TXr75Y/iV2Q=";
-          })
-        ];
-
-        skillsPatches = [
-          # https://github.com/NousResearch/hermes-agent/pull/110270
-          (prev.fetchpatch {
-            name = "skills-writable.patch";
-            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/138ec08db4a0a280aaee2751783643d827348127.patch";
-            hash = "sha256-tFQ4FcZCqblQ1qAB3P2OR8R8O984VWlvYgvYHz6WvU4=";
-          })
-          (prev.fetchpatch {
-            name = "skills-update-read-only.patch";
-            url = "https://github.com/DenaturedEnzime/hermes-agent/commit/c93e8de5f190e89f8844b131786732010e735936.patch";
-            hash = "sha256-fpzQK3bfrkcfcfLg2UfP7zedhW8Tu+tdkWl/uZN8Oec=";
-          })
-        ];
       in
       {
         hermes-agent =
           (hermes-agent.override {
             hermes-agent-unwrapped = hermes-agent.unwrapped.overridePythonAttrs (old: {
-              patches = (old.patches or [ ]) ++ matrixPatches ++ skillsPatches;
+              patches = (old.patches or [ ]) ++ [
+                (prev.fetchpatch {
+                  name = "matrix-verified-devices.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/38f296acb955320182894e07311dd94637097353.patch";
+                  hash = "sha256-g70Lr2MV72Q6Lp/DXneZn5eeuWso/00LCaS1OZvud48=";
+                })
+                (prev.fetchpatch {
+                  name = "matrix-typed-approvals.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/67000cdf5becf4daeb839901d8070a672ea4ebd1.patch";
+                  hash = "sha256-/5YHaxQGKmiTx+nvSQjoz5VIcs5vMe0Z5H3I/TwZBpI=";
+                })
+                (prev.fetchpatch {
+                  name = "matrix-pinned-identities.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/17eb767f6043d8b1d3240ab5423b69645283fdec.patch";
+                  hash = "sha256-g0Oub9ppIUclyOe7H7jbJvq7VpG1YfgyP1E9lk/+BZQ=";
+                })
+                (prev.fetchpatch {
+                  name = "matrix-dollars.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a3f71c56f4064d6edad42918273b676b1ab3a9c5.patch";
+                  hash = "sha256-E+pLZS1rxTu38i+a0VZEAkVup+GHEHi8TXr75Y/iV2Q=";
+                })
+                # https://github.com/NousResearch/hermes-agent/pull/110270
+                (prev.fetchpatch {
+                  name = "skills-writable.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/138ec08db4a0a280aaee2751783643d827348127.patch";
+                  hash = "sha256-tFQ4FcZCqblQ1qAB3P2OR8R8O984VWlvYgvYHz6WvU4=";
+                })
+                (prev.fetchpatch {
+                  name = "skills-update-read-only.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/c93e8de5f190e89f8844b131786732010e735936.patch";
+                  hash = "sha256-fpzQK3bfrkcfcfLg2UfP7zedhW8Tu+tdkWl/uZN8Oec=";
+                })
+                (prev.fetchpatch {
+                  name = "approval-explanation.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/884752b55633ce8288c9ee2104a96759683e94c9.patch";
+                  hash = "sha256-Rt1cJ/lAP4hjkr+N9TSy+XBdlioWrW3uDgnJGqu6WuE=";
+                })
+              ];
 
               # REMOVEME when `llm-agents` or Hermes allows httptools 0.9
               #
@@ -103,6 +103,8 @@
                   $out/share/hermes/plugins/model-providers
                 cp -r ${prev.callPackage ../../packages/hermes-omp-agents/package.nix { }} \
                   $out/share/hermes/plugins/omp-agents
+                cp -r ${prev.callPackage ../../packages/hermes-approval-risks/package.nix { }} \
+                  $out/share/hermes/plugins/approval-risks
               '';
             });
           }).withPythonPackages
