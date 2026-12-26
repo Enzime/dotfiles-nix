@@ -244,6 +244,14 @@ in
         user
       ];
 
+      nix.gc.automatic = true;
+      nix.gc.interval.Hour = 9;
+      nix.gc.interval.Minute = 15;
+      nix.gc.options = "--delete-older-than 14d";
+
+      nix.settings.min-free = 20 * 1024 * 1024 * 1024;
+      nix.settings.max-free = 50 * 1024 * 1024 * 1024;
+
       nix.settings.sandbox = "relaxed";
 
       services.tailscale.overrideLocalDns = lib.mkDefault true;
