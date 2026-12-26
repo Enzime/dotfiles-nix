@@ -11,6 +11,7 @@
       # here, whatever the server says mine is. Has to be updated after resetting it. Sable shows it as
       # `sender_identity.master_key` in the encryption details of my own messages
       masterKeys = {
+        "@enzime:agents.enzim.ee" = "f8RuOCR1dm2p8pQHR5KW22JQQbmlppAqZJ0+Co7TBFc";
         "@enzime:nixos.dev" = "t8lvljzGcpXlsZKJ/tHp6cq8jHxcwqEciLoF73RUnt8";
       };
 
