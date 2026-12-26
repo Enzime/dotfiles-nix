@@ -1,12 +1,14 @@
-"""Posts to Matrix threads as Hermes what was said in them somewhere else, without Hermes reading it
+"""Posts messages to Matrix threads as Hermes without starting a turn, such as what was said somewhere else
 
-Whatever is in the outbox is still there after Hermes restarts or while Matrix is unreachable.
+Those with a `user` are also saved in the thread's session. Whatever is in the outbox is still there
+after Hermes restarts or while Matrix is unreachable.
 """
 
 import asyncio
 import functools
 import inspect
 import json
+import logging
 import re
 import time
 from contextlib import suppress
@@ -14,11 +16,20 @@ from contextlib import suppress
 from agent.reply_delivery import reply_admission
 from gateway import session_busy_controls
 from gateway.platforms.base import SendResult
+from gateway.session_automation import wake_route_envelope
 from gateway.session_ingress import viewer_turn
 from hermes_cli.plugin_session import _turn_authority
 from hermes_constants import get_hermes_home
+from persistence.conversation.messages import NewMessage
 
 OUTBOX = get_hermes_home() / "thread-outbox"
+# Claude refuses conversations that don't start with a user message. Hermes's apps don't show this one
+NOTE = (
+    "[System note: The next message was posted in this thread automatically, maybe before the messages above it, "
+    "and not in reply to Enzime. If it starts with an omp agent's name in bold, it's that agent's words]"
+)
+# How many seconds an agent's reports wait for a message that can't be saved, and at most between tries
+PATIENCE = 60
 CLIENTS = {
     "mobile": "in the app",
     "webapp": "in the Webapp",
@@ -27,25 +38,83 @@ CLIENTS = {
 }
 
 posting = asyncio.Lock()
+# Of its own, as saving can take a minute if the database is locked
+saving = asyncio.Lock()
 # How many parts of a long message were already posted
 sent = {}
+# Since when messages in a thread couldn't be saved, and when to try again
+failing = {}
+retry = {}
 # The messages from other apps that Hermes has started on
 elsewhere = set()
 # What to post with, once it's connected
 connection = None
 
 
-def add(room, thread, name, text):
+def add(room, thread, name, text, user=None):
     # Lists, code and so on only work at the start of a line
     text = f"**{name}:**{'\n\n' if '\n' in text else ' '}{text}" if name else text
     OUTBOX.mkdir(exist_ok=True)
     draft = OUTBOX / f"{time.time_ns()}.draft"
-    draft.write_text(json.dumps({"room": room, "thread": thread, "text": text}))
+    draft.write_text(json.dumps({"room": room, "thread": thread, "text": text, "user": user}))
     draft.rename(draft.with_suffix(".json"))
 
 
-def waiting():
-    return [(file, json.loads(file.read_text())) for file in sorted(OUTBOX.glob("*.json"))]
+def waiting(suffix=".json"):
+    return [(file, json.loads(file.read_text())) for file in sorted(OUTBOX.glob(f"*{suffix}"))]
+
+
+def working(room, thread):
+    """Whether Hermes is on a turn in the thread's session"""
+    authority = _turn_authority()
+    sessions = [session for session in authority.runner.session_store.list_sessions() if session.origin]
+    here = [s.session_id for s in sessions if (s.origin.chat_id, s.origin.thread_id) == (room, thread)]
+    return any(authority.logical_owner(session) in authority.executing for session in here)
+
+
+async def save(matrix, name, message):
+    """Adds a posted message to its thread's session, making the session if `user` hasn't written there yet"""
+    room, thread, user = message["room"], message["thread"], message["user"]
+    # The same as for a message from them, so that their first one continues this session
+    relation = {"rel_type": "m.thread", "event_id": thread}
+    *_, source = await matrix._resolve_message_context(room, user, thread, "", {}, relation)
+    authority = _turn_authority()
+    session = await authority.runner.async_session_store.get_or_create_session(source)
+    messages = authority.persistence.aio.messages
+    # Keeps a turn from starting until it's saved, as this would end up in the middle of that turn
+    lease = await authority.runner._turn_leases.acquire(session.session_id, owner_key="thread-outbox", generation=0)
+    try:
+        # Hermes may have restarted right after saving it
+        if not await messages.has_platform_message_id(session.session_id, name):
+            note = NewMessage(role="user", content=NOTE, display_kind="hidden")
+            posted = NewMessage(role="assistant", content=message["text"], platform_message_id=name)
+            await messages.append_batch(session.session_id, [note, posted])
+    finally:
+        authority.runner._turn_leases.release(lease)
+
+
+async def save_posted(matrix):
+    async with saving:
+        stuck = set()
+        for file, message in waiting(".posted"):
+            place = message["room"], message["thread"]
+            if place in stuck:
+                continue
+            stuck.add(place)
+            try:
+                if time.monotonic() < retry.get(place, 0) or working(*place):
+                    continue
+                await save(matrix, file.stem, message)
+            except Exception:
+                # It may only be that the database is locked
+                if place not in failing:
+                    logging.getLogger(__name__).exception("Couldn't save a message in its thread's session yet")
+                now = time.monotonic()
+                retry[place] = now + min(now - failing.setdefault(place, now), PATIENCE)
+            else:
+                stuck.remove(place)
+                failing.pop(place, None)
+                file.unlink()
 
 
 async def post(matrix):
@@ -65,8 +134,37 @@ async def post(matrix):
                     break
                 sent[file] = sent.get(file, 0) + 1
             else:
-                file.unlink()
+                if message.get("user"):
+                    # So that it's saved but not posted again if Hermes restarts now
+                    file.rename(file.with_suffix(".posted"))
+                else:
+                    file.unlink()
                 sent.pop(file, None)
+
+
+def unsaved(session_key):
+    """The room, thread and user of each message for the thread's session that isn't in it yet"""
+    messages = [message for _, message in waiting() + waiting(".posted") if message.get("user")]
+    places = [(message["room"], message["thread"], message["user"]) for message in messages]
+    return [place for place in places if session_key.endswith(f":{place[1]}")]
+
+
+def arriving(session_key):
+    """Whether a message for the thread's session is still being posted or saved, unless that keeps failing"""
+    now = time.monotonic()
+    return any(now - failing.get((room, thread), now) < PATIENCE for room, thread, _ in unsaved(session_key))
+
+
+def unanswered(session_key):
+    """The room, thread and user of a session Hermes can't be woken in, as nobody has written there from Matrix yet"""
+    authority = _turn_authority()
+    session = authority.runner.session_store.lookup_by_session_key(session_key)
+    if not session:
+        # It may still have to be made
+        return next(iter(unsaved(session_key)), None)
+    source = session.origin
+    if in_matrix(source) and not wake_route_envelope(authority, session):
+        return source.chat_id, source.thread_id, source.user_id
 
 
 def in_matrix(source):
@@ -132,10 +230,19 @@ def take_replies(matrix):
     matrix.send_final_ledgered = send
 
 
+async def repeat(step, matrix):
+    # Matrix stays "connected" after Hermes has replaced it with a new one, which starts its own
+    while matrix.is_connected and connection[1] is matrix:
+        try:
+            await step(matrix)
+        except Exception:
+            logging.getLogger(__name__).exception("Couldn't go through the messages for threads")
+        await asyncio.sleep(1)
+
+
 async def watch(matrix):
     global connection
     connection = asyncio.get_running_loop(), matrix
     take_replies(matrix)
-    while matrix.is_connected:
-        await post(matrix)
-        await asyncio.sleep(1)
+    # Separately, so that a slow save doesn't hold up what's posted
+    await asyncio.gather(repeat(post, matrix), repeat(save_posted, matrix))

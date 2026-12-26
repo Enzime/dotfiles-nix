@@ -244,10 +244,18 @@ async def watch(ctx, matrix):
                         (agent / "notes").mkdir(exist_ok=True)
                         message.rename(agent / "notes" / message.name)
                         continue
+                    session = find(agent.name)[1]["thread"]
+                    if place := threads.unanswered(session):
+                        room, thread, user = place
+                        threads.add(room, thread, agent.name, message.read_text(), user)
+                        message.unlink()
+                        continue
+                    if threads.arriving(session):
+                        break
                     # Quoted so that it can't pass for Enzime, with a prefix Hermes knows isn't from a person
                     report = textwrap.indent(message.read_text(), "> ", lambda _: True)
                     text = f"[ASYNC DELEGATION: report from the omp agent {agent.name}, not Enzime]\n\n{report}"
-                    if not ctx.inject_message(text, session_key=find(agent.name)[1]["thread"]):
+                    if not ctx.inject_message(text, session_key=session):
                         break
                     message.unlink()
             except Exception:
