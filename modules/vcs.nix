@@ -199,6 +199,11 @@ in
             # Not just `hermes`, as jj warns if there's no remote with that exact name
             git.fetch = "* ~ hermes*";
             git.push = "gitea";
+
+            # `next-staging` is where changes wait to land, and `update-*` are the update bot's,
+            # so they're not worked on locally
+            remotes.gitea.auto-track-bookmarks = "* ~ next-staging ~ update-*";
+            remotes.github.auto-track-bookmarks = "* ~ next-staging ~ update-*";
           }
         ];
       };
