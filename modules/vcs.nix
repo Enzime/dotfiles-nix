@@ -204,6 +204,9 @@ in
             # so they're not worked on locally
             remotes.gitea.auto-track-bookmarks = "* ~ next-staging ~ update-*";
             remotes.github.auto-track-bookmarks = "* ~ next-staging ~ update-*";
+
+            # `jj git clone` fails without a fallback, as `main@gitea` doesn't exist yet
+            revset-aliases."trunk()" = "coalesce(present(main@gitea), root())";
           }
         ];
       };
