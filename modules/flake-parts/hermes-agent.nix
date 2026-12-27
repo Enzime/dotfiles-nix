@@ -51,6 +51,12 @@
                   url = "https://github.com/DenaturedEnzime/hermes-agent/commit/c93e8de5f190e89f8844b131786732010e735936.patch";
                   hash = "sha256-fpzQK3bfrkcfcfLg2UfP7zedhW8Tu+tdkWl/uZN8Oec=";
                 })
+                # https://github.com/NousResearch/hermes-agent/pull/176887
+                (prev.fetchpatch {
+                  name = "kanban-comment-wakes.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a94ddab43ab5cf45f91519fb279c2cee5048a90e.patch";
+                  hash = "sha256-Ni/P2gfbij9NxIRqYrAqdHceYIvtV72nmrrqKYQO5vQ=";
+                })
                 (prev.fetchpatch {
                   name = "approval-explanation.patch";
                   url = "https://github.com/DenaturedEnzime/hermes-agent/commit/884752b55633ce8288c9ee2104a96759683e94c9.patch";
@@ -74,10 +80,10 @@
               ];
 
               postInstall = old.postInstall + ''
-                chmod -R u+w $out/share/hermes/plugins
+                chmod -R u+w $out/share/hermes/{locales,plugins}
 
                 # The package copies these from the unpatched source, and they're the ones Hermes loads
-                cp -r plugins $out/share/hermes
+                cp -r locales plugins $out/share/hermes
 
                 # Hermes can only load its built-in plugins from a read-only folder
                 cp -r ${hermes-official-plugins}/claude-subscription-directsdk \
