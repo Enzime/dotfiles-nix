@@ -12,6 +12,7 @@ import logging
 import re
 import time
 from contextlib import suppress
+from contextvars import ContextVar
 
 from agent.reply_delivery import reply_admission
 from gateway import session_busy_controls
@@ -54,14 +55,20 @@ retry = {}
 elsewhere = set()
 # What to post with, once it's connected
 connection = None
+# Who to show the message being sent as from, if that isn't Hermes
+profile = ContextVar("profile", default=None)
 
 
-def add(room, thread, name, text, user=None):
+def labelled(name, text):
     # Lists, code and so on only work at the start of a line
-    text = f"**{name}:**{'\n\n' if '\n' in text else ' '}{text}" if name else text
+    return f"**{name}:**{'\n\n' if '\n' in text else ' '}{text}"
+
+
+def add(room, thread, name, text, user=None, author=None):
+    text = labelled(name, text) if name else text
     OUTBOX.mkdir(exist_ok=True)
     draft = OUTBOX / f"{time.time_ns()}.draft"
-    draft.write_text(json.dumps({"room": room, "thread": thread, "text": text, "user": user}))
+    draft.write_text(json.dumps({"room": room, "thread": thread, "text": text, "user": user, "author": author}))
     draft.rename(draft.with_suffix(".json"))
 
 
@@ -130,11 +137,18 @@ async def post(matrix):
             if place in stuck:
                 continue
             metadata = {"thread_id": message["thread"]} if message["thread"] else None
-            parts = matrix.truncate_message(message["text"], matrix.max_message_length, len_fn=matrix.message_len_fn)
+            name = message.get("author")
+            # Each copy gets an ID of its own, as Sable shows ones with the same ID in a row under a single name
+            shown = name and {"id": file.stem, "displayname": name, "has_fallback": True}
+            length = matrix.max_message_length - (matrix.message_len_fn(labelled(name, "\n")) if name else 0)
+            parts = matrix.truncate_message(message["text"], length, len_fn=matrix.message_len_fn)
             for part in parts[sent.get(file, 0) :]:
                 # A code block doesn't end if the "(1/3)" is on the same line
                 part = re.sub(r"``` (\(\d+/\d+\))$", r"```\n\1", part)
-                if not (await matrix.send(message["room"], part, metadata=metadata)).success:
+                part = labelled(name, part) if name else part
+                with profile.set(shown):
+                    result = await matrix.send(message["room"], part, metadata=metadata)
+                if not result.success:
                     stuck.add(place)
                     break
                 sent[file] = sent.get(file, 0) + 1
@@ -194,7 +208,7 @@ def add_typed(source, client, text, attachments):
     client = client or {}
     where = CLIENTS.get(client.get("kind")) or f"in {client.get('name', 'another app')}"
     text = " ".join(filter(None, [as_typed(text), attachments and "(with an attachment)"]))
-    add(source.chat_id, source.thread_id, f"You, {where}", text)
+    add(source.chat_id, source.thread_id, None, text, author=f"Enzime ({where})")
 
 
 def typed(ctx, **_):
@@ -268,6 +282,24 @@ def hold_questions(matrix):
     matrix.send_clarify = send
 
 
+def show_names(matrix):
+    """Shows copies under their own name, and marks the label that other apps show, so that Sable leaves it out"""
+
+    async def send(room, content):
+        if shown := profile.get():
+            name = shown["displayname"]
+            body = re.sub(rf"^\*\*{re.escape(name)}:\*\*(\n\n| )", lambda _: f"{name}: ", content["body"])
+            content = content | {"body": body, "com.beeper.per_message_profile": shown}
+            if "formatted_body" in content:
+                # In a paragraph of its own if the text has several, which would leave an empty one
+                label = rf"^(<p>)?<strong>{re.escape(name)}:</strong>(?(1)</p>)\s*"
+                marked = f"<strong data-mx-profile-fallback>{name}: </strong>"
+                content["formatted_body"] = re.sub(label, lambda _: marked, content["formatted_body"])
+        return await type(matrix)._send_room_message(matrix, room, content)
+
+    matrix._send_room_message = send
+
+
 def take_replies(matrix):
     """Keeps replies below the messages they answer, as Hermes gives up on them after a few minutes"""
 
@@ -299,5 +331,6 @@ async def watch(matrix):
     connection = asyncio.get_running_loop(), matrix
     take_replies(matrix)
     hold_questions(matrix)
+    show_names(matrix)
     # Separately, so that a slow save doesn't hold up what's posted
     await asyncio.gather(repeat(post, matrix), repeat(save_posted, matrix))
