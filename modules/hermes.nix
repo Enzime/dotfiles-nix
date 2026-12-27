@@ -15,6 +15,8 @@
         "@enzime:nixos.dev" = "t8lvljzGcpXlsZKJ/tHp6cq8jHxcwqEciLoF73RUnt8";
       };
 
+      timeout = lib.getExe' pkgs.coreutils "timeout";
+
       hermes-gateway = pkgs.writeShellApplication {
         name = "hermes-gateway";
         text = ''
@@ -27,7 +29,16 @@
           export MATRIX_HOMESERVER=https://agents.enzim.ee
           export MATRIX_DM_AUTO_THREAD=true
           # Added with `security add-generic-password -s hermes-matrix -a hermes -w`
-          MATRIX_ACCESS_TOKEN=$(/usr/bin/security find-generic-password -s hermes-matrix -w)
+          MATRIX_ACCESS_TOKEN=$(/usr/bin/security find-generic-password -s hermes-matrix -w || true)
+          if [[ ! $MATRIX_ACCESS_TOKEN ]]; then
+            # Looking up my username fails too if Tern is cut off from my login session
+            for _ in 1 2 3; do
+              sleep 2
+              /usr/bin/id -P > /dev/null && exit 1
+            done
+            # Tells `hermes-start`, which checks that it works outside Tern
+            exit 67
+          fi
           export MATRIX_ACCESS_TOKEN
 
           # The Webapp's login. `hermes webapp password` can't change it, as that saves to config.yaml, which
@@ -138,21 +149,42 @@
           # The first window (""), unless only others are open, as I wouldn't see the tab there
           window=$("$tern" inspect --json |
             jq -r '[.clients[] | select(.kind == "window" and .window != "quick").window] | min // ""')
-          # The session stays when its last tab closes
-          block=$(open tab || open session) || exit 1
+          # The session stays when its last tab closes. If neither opens, launchd would try again every
+          # 10 seconds, and `exec` lets it stop this straight away
+          block=$(open tab || open session) || exec sleep 300
           pid=$(tab process --json | jq '.child.pid // empty')
           echo "$window:$block:$pid" > "$state"
 
           # Hermes is a child of Tern, so its parent becomes launchd if Tern crashes
-          while [[ ! $stopping ]] && running && (($(ps -o ppid= -p "$pid") > 1)); do
+          while [[ ! $stopping ]]; do
             # Also ends when Tern updates itself, which leaves programs running
             tab wait --until exit &
             wait $!
+            status=$?
             sleep 1
+            running && (($(ps -o ppid= -p "$pid") > 1)) || break
           done
+
+          restarted=~/.local/state/hermes-tern-restarted
+          # Has the time I logged in, in UTC so that it stays the same when my timezone changes
+          login=$(TZ=UTC who | grep console)
           if [[ $stopping ]]; then
             stop
             close
+          # Tern can outlive the login session it was started in, and only a new daemon fixes that. At
+          # most once per login, as it ends what's running in Tern
+          elif ((status == 67)) && /usr/bin/id -P > /dev/null &&
+            [[ $login && $(< "$restarted") != "$login" ]] && echo "$login" > "$restarted"; then
+            # Sent by Hermes once it's back, as `hermes send` doesn't encrypt. The script has to be a real
+            # file, as Hermes refuses symlinks out of that folder. Together, the time limits have to stay
+            # under `ExitTimeOut`
+            ${timeout} -s KILL 20 "$tern" daemon stop &&
+              echo "echo 'I restarted Tern, as it was cut off from your login session and the Keychain. Its shells and omp sessions reopen, but whatever was running in them has stopped.'" > ~/.hermes/scripts/tern-restarted.sh &&
+              ${timeout} -s KILL 30 ${lib.getExe pkgs.hermes-agent} cron create "in 1m" --name "Tern was restarted" \
+                --catch-up on --no-agent --script tern-restarted.sh --deliver matrix --no-wrap-response
+          # It couldn't start
+          elif ! running && ((SECONDS < 30)); then
+            exec sleep 300
           fi
         '';
         serviceConfig.RunAtLoad = true;
