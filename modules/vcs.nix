@@ -189,6 +189,18 @@ in
         '';
 
         ui.default-command = "log";
+
+        "--scope" = [
+          {
+            # The main workspace's path, so this also covers the other workspaces
+            "--when".repositories = [ "~/dotfiles" ];
+
+            # Fetching the agents' fork would abandon commits when a branch is deleted there.
+            # Not just `hermes`, as jj warns if there's no remote with that exact name
+            git.fetch = "* ~ hermes*";
+            git.push = "gitea";
+          }
+        ];
       };
 
       programs.delta.enable = true;
