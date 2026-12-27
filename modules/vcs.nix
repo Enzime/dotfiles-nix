@@ -192,6 +192,8 @@ in
 
         fsmonitor.backend = "watchman";
 
+        snapshot.auto-update-stale = true;
+
         templates.draft_commit_description = ''
           concat(
             builtin_draft_commit_description,
