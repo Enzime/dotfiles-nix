@@ -33,6 +33,18 @@ in
           "/AGENTS.local.md"
         ];
 
+        includes = [
+          {
+            condition = "gitdir:~/dotfiles/";
+            contents.remote = {
+              gitea.url = "clan:Enzime/hyperconfig";
+              gitea.fetch = "+refs/heads/*:refs/remotes/gitea/*";
+              github.url = "gh:Enzime/dotfiles-nix";
+              github.fetch = "+refs/heads/*:refs/remotes/github/*";
+            };
+          }
+        ];
+
         settings = {
           advice = {
             addIgnoredFile = false;
