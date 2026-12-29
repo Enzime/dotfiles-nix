@@ -89,6 +89,28 @@
                   url = "https://github.com/DenaturedEnzime/hermes-agent/commit/1f0baa5f7654ab8acce12151c4ad79276950ca0a.patch";
                   hash = "sha256-Hj3YcT3KLf6UQo5aBLm2iKFl7iA4R7hKv7L8BCEqdMI=";
                 })
+                # https://github.com/NousResearch/hermes-agent/pull/174232
+                (prev.fetchpatch {
+                  name = "cron-assistant-role.patch";
+                  url = "https://github.com/NousResearch/hermes-agent/commit/227fcd64414325133a971f46589d8fcd08013463.patch";
+                  excludes = [
+                    "apps/*"
+                    "tests/*"
+                  ];
+                  hash = "sha256-QmpvXYxmjhAfIkXT7xrp563/ZGh32CS6hNBtbU3nTgA=";
+                })
+                (prev.fetchpatch {
+                  name = "cron-assistant-note.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a5dd0527dfcedc0f85a7a9f45ed7effaa6f47e12.patch";
+                  excludes = [ "tests/*" ];
+                  hash = "sha256-MYw+6Plz5ukyEyaX3AjulJ3AGauxQsAA4EWq7wcZOag=";
+                })
+                (prev.fetchpatch {
+                  name = "cron-assistant-order.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a477e632ce65860461aab8383fcba084621f9ad4.patch";
+                  excludes = [ "tests/*" ];
+                  hash = "sha256-YQtTrki16JF6hlGYxUEaJAl5fznQ6tLzyahoy/5C/3o=";
+                })
               ];
 
               # REMOVEME when `llm-agents` or Hermes allows httptools 0.9
