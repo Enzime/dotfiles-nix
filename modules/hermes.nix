@@ -85,6 +85,7 @@
 
         matrix.catch_up_window_seconds = 86400;
         matrix.master_keys = masterKeys;
+        cron.delivery.mirror_role = "assistant";
 
         # How long its questions wait for my answer, which is 90 seconds by default
         agent.clarify_timeout = 3600;
