@@ -82,6 +82,13 @@
                   url = "https://github.com/DenaturedEnzime/hermes-agent/commit/45d8ddf436e8f105428c3acc8edd4e2f5918f01f.patch";
                   hash = "sha256-xCQkbM/O0L1AXlxn45QQODsrgkh2Tz7Xt4S8eiWKbuY=";
                 })
+                # REMOVEME when the iOS app supports `@session` links
+                # https://github.com/NousResearch/hermes-agent/issues/175255
+                (prev.fetchpatch {
+                  name = "matrix-app-session-links.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/1f0baa5f7654ab8acce12151c4ad79276950ca0a.patch";
+                  hash = "sha256-Hj3YcT3KLf6UQo5aBLm2iKFl7iA4R7hKv7L8BCEqdMI=";
+                })
               ];
 
               # REMOVEME when `llm-agents` or Hermes allows httptools 0.9
