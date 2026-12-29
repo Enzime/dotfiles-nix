@@ -5,7 +5,7 @@
 python3Packages.buildPythonApplication {
   pname = "glove80-flash-bt";
   version = "0";
-  format = "other";
+  pyproject = false;
 
   src = ./.;
 

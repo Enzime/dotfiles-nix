@@ -64,24 +64,58 @@
                 })
                 (prev.fetchpatch {
                   name = "approval-shows-everything.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/d718d4ddd75129cb843ae7eeb4f966b6074ddd9b.patch";
-                  hash = "sha256-MjEI2h6MaVm1wCtnafR4YFqnvsZO3Smr3ZJu16ZJ9iE=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/5374cd1b280e6b5937b950666f7bf693bdd9701e.patch";
+                  hash = "sha256-4WEhgLv94Fq2wMLQBeAPgp1NDLBCknP+eR7h46TTjzg=";
                 })
                 (prev.fetchpatch {
                   name = "matrix-code-as-written.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/8349715976a9bfc7983dde8e0f4681e54d1ec9dc.patch";
-                  hash = "sha256-f7+TwMv1oHwnexR0U4U7IEcxWrJ0CF+jkczVDA9W9U8=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a44cb6729a25cff5b1473cd9d7bb4287a80a604a.patch";
+                  hash = "sha256-lMSiDBBhMX4/BPuBx7qaqcB9w+PIRB2AJ1oF9mXHpms=";
                 })
                 (prev.fetchpatch {
                   name = "approval-typed-fences.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/c35c94b36d1db65ba68e362915397c313c084347.patch";
-                  hash = "sha256-7wqK7kzzs4fK6Y1Pp4AYiZf3TnuyndSsa1HaE2EJq9Q=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a52dad54d9b03ed346c3ba9e53c6e517bee7986b.patch";
+                  hash = "sha256-BDTF5Sl461pboMvi/w+CCJeG7sLatk8zOM6SZSKnAFg=";
                 })
                 (prev.fetchpatch {
                   name = "matrix-session-links.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/9623c020c9bf3e90711486c283b51185232e7663.patch";
-                  hash = "sha256-KqU1/2zBRk6/I99eNOlkUryurxoJyOQCpk4nGoYRey8=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/45d8ddf436e8f105428c3acc8edd4e2f5918f01f.patch";
+                  hash = "sha256-xCQkbM/O0L1AXlxn45QQODsrgkh2Tz7Xt4S8eiWKbuY=";
                 })
+              ];
+
+              # REMOVEME when `llm-agents` or Hermes allows httptools 0.9
+              #
+              # It only updates llhttp, and Nixpkgs' uvicorn already uses it
+              pythonRelaxDeps =
+                assert !builtins.elem "httptools" old.pythonRelaxDeps;
+                old.pythonRelaxDeps ++ [ "httptools" ];
+
+              # REMOVEME when Nixpkgs updates Modal to 1.7, as the patch then stops applying
+              optional-dependencies = old.optional-dependencies // {
+                modal = map (
+                  package:
+                  package.overridePythonAttrs (old: {
+                    patches = (old.patches or [ ]) ++ [
+                      (prev.fetchpatch {
+                        name = "modal-setuptools-84.patch";
+                        url = "https://github.com/modal-labs/modal-client/commit/9b6a7a8cd2785f42edae1f2c7bd70887228d502d.patch";
+                        relative = "py";
+                        includes = [ "pyproject.toml" ];
+                        hash = "sha256-BUAWKEowku01hacV3U6yBbls26pMi/xN3jS+0CKyiHk=";
+                      })
+                    ];
+                  })
+                ) old.optional-dependencies.modal;
+              };
+
+              # REMOVEME when `llm-agents` fixes the `pname` and Hermes its version, which
+              # is still 1.0.6 in `pyproject.toml`. The hook fails once it matches.
+              pname =
+                assert old.pname == "hermes-agent-unwrapped";
+                "hermes-agent";
+              nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [
+                hermes-agent.unwrapped.python.pkgs.pyprojectVersionPatchHook
               ];
 
               postInstall = old.postInstall + ''

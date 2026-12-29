@@ -40,11 +40,32 @@
               '';
           });
 
-      omp = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.omp.overrideAttrs (old: {
-        doInstallCheck =
-          assert pkgs.stdenv.hostPlatform.system == "aarch64-darwin" -> old.doInstallCheck;
-          pkgs.stdenv.hostPlatform.isLinux;
-      });
+      # REMOVEME together with `overlays/zig.nix`
+      #
+      # bun2nix builds one of its tools with Zig 0.15 from its own Nixpkgs input
+      # even through its overlay, so evaluate its flake with our `pkgs` instead
+      bun2nix =
+        let
+          upstream = inputs.llm-agents.inputs.bun2nix;
+          flake = upstream // outputs // { inputs = flakeInputs; };
+          flakeInputs = upstream.inputs // {
+            nixpkgs = upstream.inputs.nixpkgs // {
+              legacyPackages.${pkgs.stdenv.hostPlatform.system} = pkgs;
+            };
+          };
+          outputs = (import "${upstream}/flake.nix").outputs (flakeInputs // { self = flake; });
+        in
+        flake.packages.${pkgs.stdenv.hostPlatform.system}.bun2nix;
+
+      omp =
+        (inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.omp.override {
+          bun2nixLib = bun2nix;
+        }).overrideAttrs
+          (old: {
+            doInstallCheck =
+              assert pkgs.stdenv.hostPlatform.system == "aarch64-darwin" -> old.doInstallCheck;
+              pkgs.stdenv.hostPlatform.isLinux;
+          });
 
       ompConfig = (pkgs.formats.yaml { }).generate "omp-config.yml" {
         modelRoles.default = "anthropic/claude-opus-5-6:high";

@@ -150,6 +150,15 @@
             proxyPass = "http://127.0.0.1:${toString loki.http_listen_port}${loki.http_path_prefix}/";
             extraConfig = tailnetOnly;
           };
+          # Adds to the one from Nixpkgs. nginx drops the global headers in a location that sets its own,
+          # and `recommendedProxySettings` does nothing here as Nixpkgs doesn't use `proxyPass`.
+          "/auth".extraConfig = ''
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_set_header X-Forwarded-Host $host;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Server $hostname;
+            proxy_set_header X-Real-IP $remote_addr;
+          '';
         };
       };
 
@@ -185,10 +194,7 @@
       };
 
       # Grafana used to be served at http://gaia/grafana/
-      services.nginx.virtualHosts.gaia.locations."/" = {
-        return = "301 https://${hostname}/";
-        extraConfig = tailnetOnly;
-      };
+      services.nginx.virtualHosts.gaia.locations."/".return = "301 https://${hostname}/";
 
       # Otherwise nginx answers names without a vhost or certificate with the first vhost's certificate
       services.nginx.virtualHosts."_" = {

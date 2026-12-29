@@ -25,6 +25,11 @@ let
   regularOverlays = filterAttrs (name: _: hasSuffix ".nix" name) (readDir (pathTo ./overlays));
   importedRegularOverlays = mapAttrsToList importOverlay regularOverlays;
 
+  nixpkgsArgs = self: {
+    config.allowUnfree = true;
+    overlays = importedRegularOverlays ++ builtins.attrValues self.overlays;
+  };
+
   modules' = mapAttrs' (
     filename: _: nameValuePair (removeSuffix ".nix" filename) (importFrom (pathTo ./modules) filename)
   ) (filterAttrs (_: type: type == "regular") (readDir (pathTo ./modules)));
@@ -53,11 +58,7 @@ let
       ...
     }:
     let
-      flakeOverlays = builtins.attrValues self.overlays;
-
-      nixpkgs = {
-        config.allowUnfree = true;
-        overlays = importedRegularOverlays ++ flakeOverlays;
+      nixpkgs = nixpkgsArgs self // {
         hostPlatform = system;
       };
 
@@ -241,6 +242,6 @@ let
     };
 in
 {
-  inherit mkConfiguration pathTo;
+  inherit mkConfiguration nixpkgsArgs pathTo;
   modules = modules';
 }
