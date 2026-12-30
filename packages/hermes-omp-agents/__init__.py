@@ -12,9 +12,11 @@ import logging
 import os
 import re
 import shutil
+import signal
 import subprocess
 import textwrap
 import time
+from contextlib import suppress
 from functools import partial
 from pathlib import Path
 
@@ -28,6 +30,18 @@ AGENTS = Path.home() / ".local/state/omp-agents"
 TERN = "/Applications/Tern.app/Contents/MacOS/tern"
 # How many seconds omp gets to come back, such as after Tern crashes
 GRACE = 30
+# How many seconds fetching gets. nixpkgs has taken up to 23
+FETCH_LIMIT = 60
+# Has git fail instead of asking for a password: in the terminal, 1Password (IdentityAgent) or Keychain
+# (credential.helper)
+NO_PROMPTS = {
+    "GIT_TERMINAL_PROMPT": "0",
+    "GIT_ASKPASS": "",
+    "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o IdentityAgent=none",
+    "GIT_CONFIG_COUNT": "1",
+    "GIT_CONFIG_KEY_0": "credential.helper",
+    "GIT_CONFIG_VALUE_0": "",
+}
 EMAIL = "denatured@enzim.ee"
 BOT = {"user.name": "Denatured Enzime", "user.email": EMAIL}
 # Has jj refuse to push new commits by anyone else. Those in trunk are only new to a fork that's behind
@@ -144,6 +158,71 @@ def close_tab(info):
     subprocess.run([TERN, "close", str(info["block"]), "--window", info["window"]], capture_output=True)
 
 
+class FetchError(Exception):
+    """Goes to a model, so its message never quotes jj, git or the server"""
+
+
+def reach_remote(command, deadline, problem):
+    """Raises the problem if it fails, without letting it hang or ask for a password"""
+    # In a group of its own, as stopping only jj would leave git running
+    process = subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+        env=os.environ | NO_PROMPTS,
+        start_new_session=True,
+    )
+    try:
+        error = process.communicate(timeout=deadline - time.monotonic())[1]
+    except subprocess.TimeoutExpired:
+        # macOS doesn't permit signalling them once they've all exited
+        with suppress(PermissionError):
+            os.killpg(process.pid, signal.SIGTERM)
+            # Lets git remove its lock files, which would make later fetches fail
+            time.sleep(1)
+            os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
+        error = "Timed out"
+    if process.returncode:
+        logging.getLogger(__name__).warning("%s: %s", " ".join(command), error.strip())
+        raise FetchError(problem)
+
+
+def fetch_trunk(repo):
+    """Fetches only the branch `trunk()` stands for
+
+    Bots force-push other branches, and fetching those can rebase commits that agents are working on.
+    """
+    jj = ["jj", "-R", str(repo), "--ignore-working-copy"]
+    bookmarks = run(*jj, "log", "--no-graph", "-r", "trunk() ~ root()", "-T", "json(remote_bookmarks)")
+    if not bookmarks or not run(*jj, "git", "remote", "list"):
+        return
+
+    # Other remotes can have a bookmark on the same commit, so only those the alias names. It's either
+    # `main@origin`, or jj's default, which looks for a few names on `origin` and `upstream`
+    alias = run(*jj, "config", "get", 'revset-aliases."trunk()"').strip()
+    branches = []
+    for bookmark in json.loads(bookmarks):
+        name, remote = bookmark["name"], bookmark["remote"]
+        if alias.replace('"', "") == f"{name}@{remote}" or f'(exact:"{name}", exact:"{remote}")' in alias:
+            branches.append((name, remote))
+    if not branches:
+        raise FetchError("it's unclear which branch its trunk() is")
+
+    git = ["git", "--git-dir", run(*jj, "git", "root").strip()]
+    # If the branch is force-pushed, commits based on it stay where they are
+    fetch = [*jj, "--config=git.abandon-unreachable-commits=false", "git", "fetch"]
+    deadline = time.monotonic() + FETCH_LIMIT
+    for name, remote in branches:
+        problem = f"fetching {name} from {remote} failed"
+        # jj forgets a branch that's gone from the remote, and most of its commands fail without a trunk
+        reach_remote([*git, "ls-remote", "--exit-code", remote, f"refs/heads/{name}"], deadline, problem)
+        reach_remote([*fetch, "--branch", f'exact:"{name}"', "--remote", f'exact:"{remote}"'], deadline, problem)
+
+
 def start(name, repo, task, model=None, as_enzime=False):
     agent, repo = AGENTS / name, Path(repo).expanduser()
     if not re.fullmatch("[a-z0-9-]+", name):
@@ -154,7 +233,14 @@ def start(name, repo, task, model=None, as_enzime=False):
         raise RuntimeError(f"{repo} isn't the main checkout of a jj repo")
 
     workspace = repo / "workspaces" / name
+    result = {"started": name, "workspace": str(workspace)}
     if not workspace.exists():
+        try:
+            fetch_trunk(repo)
+        except Exception as error:
+            logging.getLogger(__name__).warning("Couldn't fetch in %s", repo, exc_info=True)
+            problem = error if isinstance(error, FetchError) else "fetching failed"
+            result["warning"] = f"Tell Enzime that its workspace may be based on an old commit, as {problem}"
         workspace.parent.mkdir(exist_ok=True)
         # Without a remote there's no trunk, so follow the main checkout
         base = "coalesce(trunk() ~ root(), default@-)"
@@ -173,7 +259,7 @@ def start(name, repo, task, model=None, as_enzime=False):
     post(agent, "inbox", f"{task}\n\nMake your changes in this folder, which is your own jj workspace, never in {repo}.")
     info = {"thread": bound_session_key(), "workspace": str(workspace)}
     open_tab(agent, info, *(["--model", model] if model else []))
-    return {"started": name, "workspace": str(workspace)}
+    return result
 
 
 def reopen(agent, info):
