@@ -31,6 +31,13 @@ self: super: {
         url = "https://github.com/DenaturedEnzime/mac-display-input-follow/commit/69ce9987f1321499d11dd960efaf50dd6e828624.patch";
         hash = "sha256-SpfLfY3lDwl8wbGGOOg1sqoLAiXGL9wRD+mfaSM52Z4=";
       })
+      # Dells showing phi came back on after a sleep, and turning displays on was
+      # retried while they slept
+      (super.fetchpatch {
+        name = "leave-displays-off-through-sleep.patch";
+        url = "https://github.com/DenaturedEnzime/mac-display-input-follow/compare/69ce9987f1321499d11dd960efaf50dd6e828624...ff348dc545b126da7ceaeab372b6811c5e44aefe.diff";
+        hash = "sha256-90zBSWkfCYaic7ocd7NHu1dCL+YqHxFAhf8SR3s8qFE=";
+      })
     ];
 
     nativeBuildInputs = [ super.swift ];
