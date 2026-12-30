@@ -100,6 +100,8 @@
       environment.etc."hermes/.env".text = lib.generators.toKeyValue { } {
         MATRIX_ALLOWED_USERS = lib.concatStringsSep "," (lib.attrNames masterKeys);
         MATRIX_E2EE_MODE = "required";
+        # Otherwise the plugin for Claude runs `claude update`, but Claude Code comes from Nix
+        DISABLE_AUTOUPDATER = 1;
       };
 
       # Runs Hermes in a Tern tab, which gives it Tern's Full Disk Access, and ends when it does

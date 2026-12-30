@@ -11,8 +11,8 @@
           owner = "NousResearch";
           repo = "hermes-official-plugins";
           # The revision in Hermes's list of reviewed plugins
-          rev = "f8af18119e300bcc4bc6afaa49058ece21fc52d2";
-          hash = "sha256-V6LdAeAgj6EB5lCLenZ4pzUrlJnXBUJDvNTmzm4h33w=";
+          rev = "1e834f0eec1106d19354d5f58a0e564854ecd73f";
+          hash = "sha256-TqLkx5FvMDlC4n/n30luej5JFwS/xs7Fidxq5JI5f4Q=";
         };
       in
       {
