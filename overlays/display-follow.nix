@@ -44,6 +44,13 @@ self: super: {
         url = "https://github.com/DenaturedEnzime/mac-display-input-follow/compare/ff348dc545b126da7ceaeab372b6811c5e44aefe...508b4d075bb09d76928defaaef1bdda1ba2861bd.diff";
         hash = "sha256-p+dSm/B/i4bdCoGPlEhbbKdsC1D1baS4d/VpsDslBw4=";
       })
+      # Turns the built-in screen on within seconds of both Dells being switched
+      # off, and off sooner after one is switched on
+      (super.fetchpatch {
+        name = "react-faster-to-switched-off-monitors.patch";
+        url = "https://github.com/DenaturedEnzime/mac-display-input-follow/compare/508b4d075bb09d76928defaaef1bdda1ba2861bd...455e703133dff4e4f20988589a681415528de19c.diff";
+        hash = "sha256-JVVsHMOJMpUdLdiVM7sFbaM5DPPGAgicV9RYVpay++U=";
+      })
     ];
 
     nativeBuildInputs = [ super.swift ];
