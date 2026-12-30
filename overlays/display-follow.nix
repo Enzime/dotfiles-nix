@@ -38,6 +38,12 @@ self: super: {
         url = "https://github.com/DenaturedEnzime/mac-display-input-follow/compare/69ce9987f1321499d11dd960efaf50dd6e828624...ff348dc545b126da7ceaeab372b6811c5e44aefe.diff";
         hash = "sha256-90zBSWkfCYaic7ocd7NHu1dCL+YqHxFAhf8SR3s8qFE=";
       })
+      # Unplugged Dells were retried about once a minute until plugged back in
+      (super.fetchpatch {
+        name = "stop-retrying-unplugged-monitors.patch";
+        url = "https://github.com/DenaturedEnzime/mac-display-input-follow/compare/ff348dc545b126da7ceaeab372b6811c5e44aefe...508b4d075bb09d76928defaaef1bdda1ba2861bd.diff";
+        hash = "sha256-p+dSm/B/i4bdCoGPlEhbbKdsC1D1baS4d/VpsDslBw4=";
+      })
     ];
 
     nativeBuildInputs = [ super.swift ];
