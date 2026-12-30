@@ -51,6 +51,13 @@ self: super: {
         url = "https://github.com/DenaturedEnzime/mac-display-input-follow/compare/508b4d075bb09d76928defaaef1bdda1ba2861bd...455e703133dff4e4f20988589a681415528de19c.diff";
         hash = "sha256-JVVsHMOJMpUdLdiVM7sFbaM5DPPGAgicV9RYVpay++U=";
       })
+      # Dells whose display doesn't come on, whatever macOS says, kept the
+      # built-in screen off
+      (super.fetchpatch {
+        name = "dont-rely-on-displays-that-dont-come-on.patch";
+        url = "https://github.com/DenaturedEnzime/mac-display-input-follow/compare/455e703133dff4e4f20988589a681415528de19c...ec1f4061ebec5f82d5a840958fb064593169bcb3.diff";
+        hash = "sha256-7rxnKSXm0nK0CueXES5QgYmJH1u5x++g/cxKnEUBBZs=";
+      })
     ];
 
     nativeBuildInputs = [ super.swift ];
