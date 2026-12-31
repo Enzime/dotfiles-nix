@@ -101,15 +101,15 @@
                 })
                 (prev.fetchpatch {
                   name = "cron-assistant-note.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a5dd0527dfcedc0f85a7a9f45ed7effaa6f47e12.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/343625cbafecab72fef20373aaa8ee39ec81b156.patch";
                   excludes = [ "tests/*" ];
-                  hash = "sha256-MYw+6Plz5ukyEyaX3AjulJ3AGauxQsAA4EWq7wcZOag=";
+                  hash = "sha256-qVgvvUl+w2dSx/veTvEfwDbzgkTZon+NRoey5SwJ/pk=";
                 })
                 (prev.fetchpatch {
                   name = "cron-assistant-order.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a477e632ce65860461aab8383fcba084621f9ad4.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/c44b2876a58fc10175287246148f45f48a9169e8.patch";
                   excludes = [ "tests/*" ];
-                  hash = "sha256-YQtTrki16JF6hlGYxUEaJAl5fznQ6tLzyahoy/5C/3o=";
+                  hash = "sha256-andYimhNJWD1lorVtJJ5QI78Ckwta0S4KgGPvZohO/Y=";
                 })
               ];
 
