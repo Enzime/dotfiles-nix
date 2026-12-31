@@ -31,11 +31,48 @@
 	],
 
 	"grants": [
-		// Match absolutely everything.
+		// My own devices can start any connection, everything else only the ones granted below.
 		{
-			"src": ["*"],
+			"src": ["autogroup:members"],
 			"dst": ["*"],
 			"ip":  ["*"],
+		},
+		// gaia serves Nextcloud and Gatus from phi-nixos, and its Grafana pushes to Gatus.
+		{
+			"src": ["tag:gaia"],
+			// Both addresses, as nginx also uses the AAAA record of nextcloud.enzim.ee
+			"dst": ["100.102.87.29", "fd7a:115c:a1e0:ab12:4843:cd96:6266:571d"],
+			"ip":  ["tcp:443", "tcp:8080"],
+		},
+		// People gaia is shared with can only reach its VNC server. `tests` don't support
+		// `autogroup:shared`, so nothing checks this.
+		{
+			"src": ["autogroup:shared"],
+			// Not `tag:gaia`: https://github.com/tailscale/tailscale/issues/14445
+			"dst": ["100.98.209.67"],
+			"ip":  ["tcp:5900"],
+		},
+	],
+
+	"tests": [
+		{
+			"src":    "enzime@github",
+			"accept": ["tag:gaia:22", "tag:gaia:443"],
+		},
+		{
+			"src": "tag:gaia",
+			"accept": [
+				"100.102.87.29:443",
+				"[fd7a:115c:a1e0:ab12:4843:cd96:6266:571d]:443",
+				"100.102.87.29:8080",
+			],
+			// hyperion-macos
+			"deny": [
+				"100.78.194.95:22",
+				"100.78.194.95:443",
+				"100.78.194.95:8080",
+				"100.78.194.95:9120",
+			],
 		},
 	],
 
