@@ -86,8 +86,8 @@
                 # https://github.com/NousResearch/hermes-agent/issues/175255
                 (prev.fetchpatch {
                   name = "matrix-app-session-links.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/1f0baa5f7654ab8acce12151c4ad79276950ca0a.patch";
-                  hash = "sha256-Hj3YcT3KLf6UQo5aBLm2iKFl7iA4R7hKv7L8BCEqdMI=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/e71ffb3474798eb94116d3db7d8031b410707b2b.patch";
+                  hash = "sha256-AAJFza9SeSARLF26Mei1+70Wq5oUCUl1WAR5U0QDFcU=";
                 })
                 # https://github.com/NousResearch/hermes-agent/pull/174232
                 (prev.fetchpatch {
