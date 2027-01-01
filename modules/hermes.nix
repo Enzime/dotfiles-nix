@@ -66,6 +66,7 @@
       environment.etc."hermes/config.yaml".source = (pkgs.formats.yaml { }).generate "hermes.yaml" {
         model.provider = "claude-subscription-directsdk-experimental";
         model.default = "opus";
+        agent.reasoning_effort = "high";
 
         # Used once the Claude plan runs out, rather than paying for extra usage
         fallback_providers = [
