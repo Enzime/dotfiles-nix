@@ -116,19 +116,16 @@ class Test(unittest.TestCase):
         self.assertEqual(self.call("omp_send", OURS, message="hi"), {"sent": self.agent.name})
         self.assertEqual((self.messages("inbox"), self.pass_on()), (["hi"], []))
 
-    @unittest.expectedFailure
     def test_an_agent_refuses_messages_from_other_threads(self):
         error = self.call("omp_send", OTHER, message="hi")["error"]
         self.assertIn('titled "Fix the bug", https://matrix.to/#/%21room/%24ours', error)
         self.assertEqual((self.messages("inbox"), self.thread()), ([], OURS))
 
-    @unittest.expectedFailure
     def test_an_old_session_of_a_thread_counts_as_the_thread(self):
         self.authority.runner._session_key_for_source.return_value = OURS
         with patch.object(plugin, "detached_session_id", return_value="old"):
             self.assertEqual(self.call("omp_send", "agent:main:detached:old", message="hi"), {"sent": self.agent.name})
 
-    @unittest.expectedFailure
     def test_tools_refuse_to_run_without_a_session(self):
         # As in a scheduled job, and in `/bg` in the apps
         for chat in ("", "bg_1a2b3c"):
@@ -136,24 +133,20 @@ class Test(unittest.TestCase):
                 self.assertIn("isn't running in a thread", self.call(tool, chat, **arguments)["error"])
         self.assertEqual((self.messages("inbox"), self.thread()), ([], OURS))
 
-    @unittest.expectedFailure
     def test_titles_stay_on_one_line_in_quotes(self):
         self.authority.persistence.sessions.get_title.return_value = 'a", b\nc'
         self.assertIn('titled "a\\", b\\nc", https', self.call("omp_send", OTHER, message="hi")["error"])
 
-    @unittest.expectedFailure
     def test_an_agent_moves_only_if_its_old_thread_can_be_named(self):
         self.authority.persistence.sessions.get_title.side_effect = RuntimeError("database is locked")
         self.assertIn("locked", self.call("omp_move", OTHER)["error"])
         self.assertEqual(self.thread(), OURS)
 
-    @unittest.expectedFailure
     def test_moving_an_agent(self):
         self.call("omp_move", OTHER)
         self.assertEqual(self.thread(), OTHER)
         self.assertEqual(self.call("omp_send", OTHER, message="hi"), {"sent": self.agent.name})
 
-    @unittest.expectedFailure
     def test_a_refused_message_doesnt_open_a_closed_agent(self):
         self.closed()
         with patch.object(plugin, "run") as run:
@@ -161,7 +154,6 @@ class Test(unittest.TestCase):
             self.pass_on()
         run.assert_not_called()
 
-    @unittest.expectedFailure
     def test_an_agent_can_be_moved_while_its_tab_opens(self):
         self.closed()
         (self.agent / "inbox/1").write_text("hi")
@@ -176,7 +168,6 @@ class Test(unittest.TestCase):
             self.pass_on()
         self.assertEqual((self.thread(), plugin.find(self.agent.name)[1]["block"]), (OTHER, 1))
 
-    @unittest.expectedFailure
     def test_messages_written_at_the_same_moment_are_both_kept(self):
         write_text = Path.write_text
 
@@ -189,7 +180,6 @@ class Test(unittest.TestCase):
             plugin.post(self.agent, "inbox", "one")
         self.assertCountEqual(self.messages("inbox"), ["one", "two"])
 
-    @unittest.expectedFailure
     def test_messages_typed_in_an_agents_tab_are_posted_in_its_thread(self):
         (HOME / "omp-threads").mkdir(exist_ok=True)
         (HOME / "omp-threads/index.json").write_text(json.dumps({"$other": {"agent": self.agent.name}}))

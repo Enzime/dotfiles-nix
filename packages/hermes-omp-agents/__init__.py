@@ -16,12 +16,15 @@ import signal
 import subprocess
 import textwrap
 import time
+import uuid
 from contextlib import suppress
 from functools import partial
 from pathlib import Path
+from urllib.parse import quote
 
 from gateway.session_context import bound_session_key
-from hermes_constants import get_hermes_home
+from gateway.session_detached import detached_session_id, lane_source
+from hermes_cli.plugin_session import _turn_authority
 
 from . import threads
 
@@ -70,11 +73,15 @@ def lock(file):
     return handle
 
 
-def post(agent, box, text):
-    # Renamed into place so that nothing reads half a message
-    draft = agent / f"{box}.draft"
+def write(agent, file, text):
+    # Renamed into place so that nothing reads half of it
+    draft = agent / f"{uuid.uuid4()}.draft"
     draft.write_text(text)
-    draft.rename(agent / box / str(time.time_ns()))
+    draft.rename(agent / file)
+
+
+def post(agent, box, text):
+    write(agent, f"{box}/{time.time_ns()}-{uuid.uuid4()}", text)
 
 
 def state(agent):
@@ -94,6 +101,38 @@ def find(name):
     if not (agent / "agent.json").exists():
         raise RuntimeError(f"There's no agent called {name}")
     return agent, json.loads((agent / "agent.json").read_text())
+
+
+def record(agent, new=None, **changes):
+    """Changes only these in `agent.json`, since an agent can be moved while its tab opens"""
+    file = agent / "agent.json"
+    info = json.loads(file.read_text()) if file.exists() else new
+    write(agent, file, json.dumps(info | changes))
+
+
+def calling_session():
+    """The session this is called from, or its thread's current one if only the apps still show this one"""
+    key = bound_session_key()
+    # Scheduled jobs have none, and `/bg` in the apps has one that nothing can be sent to
+    if not key.startswith("agent:"):
+        raise RuntimeError("This isn't running in a thread or session that an omp agent could belong to")
+    if session := detached_session_id(key):
+        authority = _turn_authority()
+        return authority.runner._session_key_for_source(lane_source(authority.sessions[session].source))
+    return key
+
+
+def describe(key):
+    """The thread or session, in a way Enzime can find it"""
+    authority = _turn_authority()
+    session = authority.runner.session_store.lookup_by_session_key(key)
+    title = session and authority.persistence.sessions.get_title(session.session_id)
+    # On one line, with any quotes in it escaped
+    title = f"titled {json.dumps(title, ensure_ascii=False)}" if title else "without a title"
+    if place := threads.locate(key):
+        path = "/".join(quote(part, safe="") for part in place if part)
+        return f"the thread {title}, https://matrix.to/#/{path}"
+    return f"the session {title} in Hermes's own apps"
 
 
 def linked(agent):
@@ -146,8 +185,7 @@ def open_tab(agent, info, *arguments):
             *(TERN, "new", kind, "Agents", "--window", info["window"], "--json", "--cwd", info["workspace"]),
             *("--", "env", f"OMP_AGENT_DIR={agent}", "omp", "-e", str(AGENTS / "agent.ts"), *arguments),
         )
-    info["block"] = json.loads(tab)["block"]
-    (agent / "agent.json").write_text(json.dumps(info))
+    record(agent, info, window=info["window"], block=json.loads(tab)["block"])
 
     if not linked(agent):
         raise RuntimeError("omp didn't start, its tab in Tern shows why")
@@ -228,6 +266,7 @@ def fetch_trunk(repo):
 
 def start(name, repo, task, model=None, as_enzime=False):
     agent, repo = AGENTS / name, Path(repo).expanduser()
+    thread = calling_session()
     if not re.fullmatch("[a-z0-9-]+", name):
         raise RuntimeError("Names are lowercase words with dashes")
     if (agent / "agent.json").exists():
@@ -260,7 +299,7 @@ def start(name, repo, task, model=None, as_enzime=False):
     (agent / "outbox").mkdir()
     # Hermes tends to mention paths in the main checkout
     post(agent, "inbox", f"{task}\n\nMake your changes in this folder, which is your own jj workspace, never in {repo}.")
-    info = {"thread": bound_session_key(), "workspace": str(workspace)}
+    info = {"thread": thread, "workspace": str(workspace)}
     open_tab(agent, info, *(["--model", model] if model else []))
     return result
 
@@ -284,17 +323,18 @@ def reopen(agent, info):
     open_tab(agent, info, "--resume", (agent / "session").read_text())
 
 
-def send(name, message):
+def send(name, message, from_another_thread=False):
     with lock(find(name)[0] / "lock"):
         agent, info = find(name)
+        home, chat = info["thread"], calling_session()
+        if chat != home and threads.locate(chat) and not from_another_thread:
+            raise RuntimeError(
+                f"Nothing was sent, as {name} belongs to {describe(home)}. Point Enzime there, or use omp_start for a "
+                "new topic. from_another_thread and omp_move are only for when Enzime asks"
+            )
         stopped = state(agent) == "stopped"
         if stopped and not (agent / "session").exists():
             raise RuntimeError("It stopped before it had a session to go back to")
-        # Replies go to whoever asked last, which could be me in Hermes's own tab
-        if ":matrix:" in info["thread"]:
-            info["matrix"] = info["thread"]
-        info["thread"] = bound_session_key()
-        (agent / "agent.json").write_text(json.dumps(info))
         post(agent, "inbox", message)
         if stopped:
             try:
@@ -302,6 +342,13 @@ def send(name, message):
             except Exception as error:
                 raise RuntimeError(f"{error}. The message is kept and tried again, so don't repeat it") from error
     return {"sent": name}
+
+
+def move(name):
+    agent, info = find(name)
+    result = {"moved": name, "it answered in": describe(info["thread"])}
+    record(agent, thread=calling_session())
+    return result
 
 
 def closed(agent):
@@ -349,18 +396,6 @@ def close(name):
     return {"closed": name, "workspace kept": info["workspace"]}
 
 
-def own_thread(agent, info):
-    """The Matrix session of the agent's own thread, or else the last one it was messaged from"""
-    last = info["thread"] if ":matrix:" in info["thread"] else info.get("matrix")
-    # Hermes keeps this itself, to have one thread per agent
-    index = get_hermes_home() / "omp-threads/index.json"
-    if last and index.exists():
-        for thread, entry in json.loads(index.read_text()).items():
-            if entry.get("agent") == agent.name:
-                return f"{last.split(':$')[0]}:{thread}"
-    return last
-
-
 def notes(**turn):
     """Tells Hermes what was said in Tern, as part of the next message in that thread"""
     if turn.get("parent_session_id"):
@@ -368,7 +403,7 @@ def notes(**turn):
     said = []
     for file in AGENTS.glob("*/agent.json"):
         agent, info = find(file.parent.name)
-        if own_thread(agent, info) != bound_session_key():
+        if info["thread"] != bound_session_key():
             continue
         for note in sorted((agent / "notes").glob("*")):
             who = f"Typed to {agent.name}" if note.suffix == ".typed" else f"{agent.name}'s reply"
@@ -398,18 +433,14 @@ async def watch(ctx, matrix):
                     if not handled:
                         post(agent, "outbox", "(omp stopped. Messaging the agent picks up where it was.)")
                 for message in sorted((agent / "outbox").iterdir()):
+                    session = find(agent.name)[1]["thread"]
                     if message.suffix:
-                        session = own_thread(agent, find(agent.name)[1])
-                        if not session:
-                            message.unlink()
-                            continue
-                        room, _, thread = session.split(":", 4)[4].partition(":$")
-                        name = "You, in Tern" if message.suffix == ".typed" else agent.name
-                        threads.add(room, thread and f"${thread}", name, message.read_text())
+                        if place := threads.locate(session):
+                            name = "You, in Tern" if message.suffix == ".typed" else agent.name
+                            threads.add(*place, name, message.read_text())
                         (agent / "notes").mkdir(exist_ok=True)
                         message.rename(agent / "notes" / message.name)
                         continue
-                    session = find(agent.name)[1]["thread"]
                     if place := threads.unanswered(session):
                         room, thread, user = place
                         threads.add(room, thread, agent.name, message.read_text(), user)
@@ -493,9 +524,19 @@ def register(ctx):
     tool(
         "omp_send",
         send,
-        "Message an omp agent, which reopens it if it stopped",
+        "Message an omp agent, which reopens it if it stopped. It answers in its own thread. Other threads "
+        "are refused.",
         name="The agent's name",
         message="The message",
+        from_another_thread="Send it although the agent belongs to another thread, which is where it answers. "
+        "Only if Enzime asked for that in this thread",
+    )
+    tool(
+        "omp_move",
+        move,
+        "Make an omp agent belong to this thread instead of its own, so that it answers here from now on. Only if "
+        "Enzime asked for that in this thread.",
+        name="The agent's name",
     )
     tool("omp_list", list_agents, "List the omp agents of every thread, and whether they're working")
     tool("omp_close", close, "Close an agent Enzime is finished with. Its workspace stays", name="The agent's name")
