@@ -80,8 +80,8 @@ def write(agent, file, text):
     draft.rename(agent / file)
 
 
-def post(agent, box, text):
-    write(agent, f"{box}/{time.time_ns()}-{uuid.uuid4()}", text)
+def post(agent, box, text, kind=""):
+    write(agent, f"{box}/{time.time_ns()}-{uuid.uuid4()}{kind}", text)
 
 
 def state(agent):
@@ -332,16 +332,21 @@ def send(name, message, from_another_thread=False):
                 f"Nothing was sent, as {name} belongs to {describe(home)}. Point Enzime there, or use omp_start for a "
                 "new topic. from_another_thread and omp_move are only for when Enzime asks"
             )
+        # Before sending, or an error here would look like nothing was sent
+        result = {"sent": name} if chat == home else {"sent": name, "it answers in": describe(home)}
         stopped = state(agent) == "stopped"
         if stopped and not (agent / "session").exists():
             raise RuntimeError("It stopped before it had a session to go back to")
+        if chat != home:
+            # So that its answer makes sense there
+            post(agent, "outbox", message, ".sent")
         post(agent, "inbox", message)
         if stopped:
             try:
                 reopen(agent, info)
             except Exception as error:
                 raise RuntimeError(f"{error}. The message is kept and tried again, so don't repeat it") from error
-    return {"sent": name}
+    return result
 
 
 def move(name):
@@ -397,7 +402,7 @@ def close(name):
 
 
 def notes(**turn):
-    """Tells Hermes what was said in Tern, as part of the next message in that thread"""
+    """Tells Hermes what was said to and by its agents elsewhere, as part of the next message in their thread"""
     if turn.get("parent_session_id"):
         return None
     said = []
@@ -406,11 +411,12 @@ def notes(**turn):
         if info["thread"] != bound_session_key():
             continue
         for note in sorted((agent / "notes").glob("*")):
-            who = f"Typed to {agent.name}" if note.suffix == ".typed" else f"{agent.name}'s reply"
+            whose = {".typed": f"Typed to {agent.name}", ".sent": f"Sent to {agent.name} by you in another chat"}
+            who = whose.get(note.suffix, f"{agent.name}'s reply")
             said.append(f"{who}:\n{textwrap.indent(note.read_text(), '> ', lambda _: True)}")
             note.unlink()
     if said:
-        header = "[ASYNC DELEGATION: said in the omp agent's tab in Tern since the last message here, and none of it to you]"
+        header = "[ASYNC DELEGATION: said to and by the omp agent elsewhere since the last message here, and none of it to you]"
         return {"context": "\n\n".join([header, *said])}
 
 
@@ -436,7 +442,8 @@ async def watch(ctx, matrix):
                     session = find(agent.name)[1]["thread"]
                     if message.suffix:
                         if place := threads.locate(session):
-                            name = "You, in Tern" if message.suffix == ".typed" else agent.name
+                            sent = f"Hermes, to {agent.name}, from another chat"
+                            name = {".typed": "You, in Tern", ".sent": sent}.get(message.suffix, agent.name)
                             threads.add(*place, name, message.read_text())
                         (agent / "notes").mkdir(exist_ok=True)
                         message.rename(agent / "notes" / message.name)
@@ -524,12 +531,12 @@ def register(ctx):
     tool(
         "omp_send",
         send,
-        "Message an omp agent, which reopens it if it stopped. It answers in its own thread. Other threads "
-        "are refused.",
+        "Message an omp agent, which reopens it if it stopped. It answers in its own thread, where messages from "
+        "outside Matrix are also posted. Other threads are refused.",
         name="The agent's name",
         message="The message",
-        from_another_thread="Send it although the agent belongs to another thread, which is where it answers. "
-        "Only if Enzime asked for that in this thread",
+        from_another_thread="Send it although the agent belongs to another thread, where it's also posted and "
+        "answered. Only if Enzime asked for that in this thread",
     )
     tool(
         "omp_move",

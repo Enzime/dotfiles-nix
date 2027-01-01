@@ -187,7 +187,6 @@ class Test(unittest.TestCase):
         (self.agent / "outbox/1.typed").write_text("hi")
         self.assertEqual(self.pass_on(), [("$ours", "**You, in Tern:** hi")])
 
-    @unittest.expectedFailure
     def test_messages_from_elsewhere_are_posted_in_the_agents_thread(self):
         name = self.agent.name
         for chat, how in ((APP, {}), (OTHER, {"from_another_thread": True})):
@@ -202,13 +201,11 @@ class Test(unittest.TestCase):
                 plugin.bound_session_key.return_value = OURS
                 self.assertIn(f"Sent to {name} by you in another chat:\n> hi", self.hooks[0]()["context"])
 
-    @unittest.expectedFailure
     def test_nothing_is_sent_if_the_agents_thread_cant_be_named(self):
         self.authority.persistence.sessions.get_title.side_effect = RuntimeError("database is locked")
         self.assertIn("locked", self.call("omp_send", APP, message="hi")["error"])
         self.assertEqual((self.messages("inbox"), self.messages("outbox")), ([], []))
 
-    @unittest.expectedFailure
     def test_a_message_is_posted_even_if_its_agent_cant_be_opened(self):
         self.closed()
         with patch.object(plugin, "run", side_effect=RuntimeError("no window")):
