@@ -88,6 +88,12 @@
   inputs.zmk-raw-hid.url = "github:zzeneg/zmk-raw-hid";
   inputs.zmk-raw-hid.flake = false;
 
+  # The iPhone app is built from this branch too, and only works with a matching daemon
+  inputs.phonetpm.url = "github:Enzime/phonetpm/ios";
+  inputs.phonetpm.inputs.nixpkgs.follows = "nixpkgs";
+  # Only used to build the apps
+  inputs.phonetpm.inputs.rust-overlay.follows = "";
+
   # REMOVEME when qt6.qtwebengine builds in Nixpkgs
   # https://github.com/NixOS/nixpkgs/pull/515997
   inputs.nixpkgs-anki.url = "github:NixOS/nixpkgs/nixpkgs-25.11-darwin";

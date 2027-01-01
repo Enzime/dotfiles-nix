@@ -20,6 +20,7 @@ in
           laptop
           lan-mouse
           personal
+          phonetpm
           ;
       };
     }
