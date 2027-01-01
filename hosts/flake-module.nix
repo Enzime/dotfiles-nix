@@ -16,6 +16,7 @@ in
           display-follow
           gaming
           hermes
+          hermes-desktop
           laptop
           lan-mouse
           personal
