@@ -222,7 +222,7 @@ test("a reply that waited is passed on once if nothing wakes omp after all", () 
 	}
 });
 
-test.failing("a reply comes with the next one if omp goes on by itself", () => {
+test("a reply comes with the next one if omp goes on by itself", () => {
 	emit("agent_start");
 	reply("report", goingOn);
 	expect(said()).toEqual([]);
@@ -239,14 +239,14 @@ test("a reply is passed on once if omp was going on but didn't", () => {
 	expect(said()).toEqual([["report", ""]]);
 });
 
-test.failing("a reply is passed on if what omp goes on with is interrupted", () => {
+test("a reply is passed on if what omp goes on with is interrupted", () => {
 	reply("report", goingOn);
 	emit("agent_start");
 	reply("h", { stopReason: "aborted" });
 	expect(said()).toEqual([["report", ""]]);
 });
 
-test.failing("a private reply stays private if omp goes on by itself", () => {
+test("a private reply stays private if omp goes on by itself", () => {
 	emit("input", { source: "interactive", text: "hi" });
 	reply("hello", goingOn);
 	reply("done");
@@ -256,7 +256,7 @@ test.failing("a private reply stays private if omp goes on by itself", () => {
 	]);
 });
 
-test.failing.each([
+test.each([
 	["failed", { stopReason: "error", errorMessage: "overloaded" }],
 	["was cut off", { stopReason: "length" }],
 	["was interrupted", { stopReason: "aborted" }],
@@ -271,7 +271,7 @@ test.failing.each([
 
 const type = () => emit("input", { source: "interactive", text: "hi" });
 
-test.failing("every reply is passed on if messages arrive while they're written", () => {
+test("every reply is passed on if messages arrive while they're written", () => {
 	emit("agent_start");
 	turn("report");
 	turn("half", { content: [{ type: "text", text: "half" }, { type: "toolCall" }] });
@@ -280,7 +280,7 @@ test.failing("every reply is passed on if messages arrive while they're written"
 	expect(said()).toEqual([["report\n\n---\n\nsecond\n\n---\n\nthird", ""]]);
 });
 
-test.failing("a reply still goes to Hermes if I start typing while it's written", () => {
+test("a reply still goes to Hermes if I start typing while it's written", () => {
 	turn("report", {}, type);
 	reply("hello");
 	expect(said()).toEqual([
@@ -295,7 +295,7 @@ const message = (text: string) => {
 	jest.advanceTimersByTime(500);
 };
 
-test.failing("a message from Hermes waits until the run I typed in ends", () => {
+test("a message from Hermes waits until the run I typed in ends", () => {
 	idle = false;
 	turn("report", {}, () => {
 		type();

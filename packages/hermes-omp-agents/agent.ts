@@ -2,6 +2,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import type { AssistantMessage } from "@oh-my-pi/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 
 // How long it has to be idle before it closes its tab, to free the memory. `__init__.py` opens it again for a message
@@ -23,9 +24,19 @@ function findAgent(session?: string) {
 	return found.find(dir => dir === process.env.OMP_AGENT_DIR) ?? found[0];
 }
 
+const textOf = (reply: AssistantMessage) => reply.content.flatMap(part => (part.type === "text" ? [part.text] : [])).join("\n");
+// Not if omp has it given again or continued, or if it's only said before a command
+const isFinished = (reply: AssistantMessage) =>
+	!!textOf(reply) &&
+	reply.stopReason === "stop" &&
+	reply.stopDetails?.type !== "pause_turn" &&
+	!reply.content.some(part => part.type === "toolCall");
+
 export default function (pi: ExtensionAPI) {
 	// While I'm the one talking to it, in its tab, Hermes only needs to know what was said
 	let takenOver = false;
+	// Whether the reply being written is for me, as I can start typing meanwhile
+	let isPrivate = false;
 	let report: NodeJS.Timeout | undefined;
 	let lastSaid = 0;
 	// When the last reply it gave began, and whether anything has been said about that one
@@ -53,10 +64,9 @@ export default function (pi: ExtensionAPI) {
 	};
 	const say = (text: string, kind = "") => put(nextFile(kind), text);
 
-	// A reply that something still running may add to. It's in a file so that Hermes can send it if omp stops
+	// A reply that the next one may add to. It's in a file so that Hermes can send it if omp stops
 	const hold = (text: string) => {
-		// Whoever it's for still gets it if that changes
-		const file = takenOver ? "held.reply" : "held";
+		const file = isPrivate ? "held.reply" : "held";
 		const earlier = fs.existsSync(inDir(file)) ? `${fs.readFileSync(inDir(file), "utf8")}\n\n---\n\n` : "";
 		put(file, earlier + text);
 	};
@@ -137,7 +147,8 @@ export default function (pi: ExtensionAPI) {
 
 		if (process.env.TERN_PANE) ctx.setInterval(() => closeIfIdle(dir, ctx), 60_000);
 		ctx.setInterval(() => {
-			if (closing) return;
+			// Or the answer to what I typed could go to Hermes
+			if (closing || (takenOver && !ctx.isIdle())) return;
 			for (const name of fs.readdirSync(path.join(dir, "inbox")).sort()) {
 				const file = path.join(dir, "inbox", name);
 				if (name.startsWith(".") || !fs.lstatSync(file).isFile()) continue;
@@ -170,6 +181,15 @@ export default function (pi: ExtensionAPI) {
 		status("working");
 	});
 
+	pi.on("turn_start", () => {
+		isPrivate = takenOver;
+	});
+
+	// Every time, as omp can go on by itself, such as with a reminder of its todos or a message that came meanwhile
+	pi.on("turn_end", ({ message }, ctx) => {
+		if (isAgent(ctx) && message.role === "assistant" && isFinished(message)) hold(textOf(message));
+	});
+
 	pi.on("agent_end", (event, ctx) => {
 		idleSince = Date.now();
 		if (!isAgent(ctx) || (event.willContinue && !event.awaitingAsyncWork)) return;
@@ -184,13 +204,12 @@ export default function (pi: ExtensionAPI) {
 		if (reply.timestamp !== lastReply) {
 			lastReply = reply.timestamp;
 			passedOn = false;
-			const said = reply.content.flatMap(part => (part.type === "text" ? [part.text] : [])).join("\n");
-			const text = said || reply.errorMessage;
-			if (text) hold(text);
+			const rest = !isFinished(reply) && (textOf(reply) || reply.errorMessage);
+			if (rest) hold(rest);
 		}
 		const finish = () => {
 			sendHeld();
-			if (!passedOn) say("(It finished without a reply.)", takenOver ? ".reply" : "");
+			if (!passedOn) say("(It finished without a reply.)", isPrivate ? ".reply" : "");
 			passedOn = true;
 		};
 
