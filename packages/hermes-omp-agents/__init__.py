@@ -432,6 +432,8 @@ async def watch(ctx, matrix):
                 if not (agent / "status.json").exists() or state(agent) != "stopped":
                     stopped.pop(agent, None)
                 elif time.monotonic() - stopped.setdefault(agent, time.monotonic()) > GRACE:
+                    for held in agent.glob("held*"):
+                        held.rename(agent / "outbox" / f"{time.time_ns()}{held.suffix}")
                     waiting = newest(agent)
                     # `open_closed` opens it for that now, or says that it gave up
                     handled = waiting and (agent / "session").exists() and tried.get(waiting, [0])[0] <= TRIES

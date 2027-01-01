@@ -213,7 +213,6 @@ class Test(unittest.TestCase):
             self.assertEqual(self.pass_on(), [("$ours", f"**Hermes, to {self.agent.name}, from another chat:** hi")])
         self.assertEqual(self.messages("inbox"), ["hi"])
 
-    @unittest.expectedFailure
     def test_what_an_agent_held_back_is_passed_on_if_omp_stops(self):
         for kind in ("", ".reply"):
             with self.subTest(kind), patch.object(plugin, "GRACE", -1):

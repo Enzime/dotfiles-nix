@@ -114,7 +114,7 @@ test("a reply waits for commands that still run, but not for long", () => {
 	expect(said()).toEqual([["waiting", ""]]);
 });
 
-test.failing("a reply that waited comes with the next one", () => {
+test("a reply that waited comes with the next one", () => {
 	reply("stopped", waiting);
 	emit("agent_start");
 	jest.advanceTimersByTime(20 * 60_000);
@@ -122,21 +122,21 @@ test.failing("a reply that waited comes with the next one", () => {
 	expect(said()).toEqual([["stopped\n\n---\n\ndone", ""]]);
 });
 
-test.failing("a reply that waited is passed on if the next turn is interrupted", () => {
+test("a reply that waited is passed on if the next turn is interrupted", () => {
 	reply("stopped", waiting);
 	emit("agent_start");
 	reply("d", { stopReason: "aborted" });
 	expect(said()).toEqual([["stopped", ""]]);
 });
 
-test.failing("a reply that waited is passed on when omp opens again", () => {
+test("a reply that waited is passed on when omp opens again", () => {
 	reply("stopped", waiting);
 	jest.clearAllTimers();
 	open();
 	expect(said()).toEqual([["stopped", ""]]);
 });
 
-test.failing("a reply that waited is passed on if the session changes", () => {
+test("a reply that waited is passed on if the session changes", () => {
 	for (const event of ["session_switch", "session_branch"]) {
 		reply("stopped", waiting);
 		// A subagent's session isn't the agent's
@@ -151,7 +151,7 @@ test.failing("a reply that waited is passed on if the session changes", () => {
 	}
 });
 
-test.failing("a reply that waited still goes to Hermes if I start typing", () => {
+test("a reply that waited still goes to Hermes if I start typing", () => {
 	reply("stopped", waiting);
 	emit("input", { source: "interactive", text: "hi" });
 	emit("agent_start");
@@ -175,7 +175,7 @@ test("a turn that ends without a reply is only mentioned if nothing follows", ()
 	]);
 });
 
-test.failing("a private reply that waited stays private when omp opens again", () => {
+test("a private reply that waited stays private when omp opens again", () => {
 	emit("input", { source: "interactive", text: "hi" });
 	reply("hello", waiting);
 	jest.advanceTimersByTime(1);
@@ -188,7 +188,7 @@ test.failing("a private reply that waited stays private when omp opens again", (
 	]);
 });
 
-test.failing("a reply that waited is passed on before it closes its tab", async () => {
+test("a reply that waited is passed on before it closes its tab", async () => {
 	reply("stopped", waiting);
 	await sleep();
 	expect(commands).toContain("close 1");
@@ -204,7 +204,7 @@ test("a file called keep keeps its tab open", async () => {
 	expect(commands).toEqual([]);
 });
 
-test.failing("a reply that waited is passed on once if nothing wakes omp after all", () => {
+test("a reply that waited is passed on once if nothing wakes omp after all", () => {
 	for (const [text, passedOn] of [
 		["stopped", "stopped"],
 		["", "(It finished without a reply.)"],
