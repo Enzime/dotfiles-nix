@@ -52,8 +52,10 @@
         allowNoDisplays = true;
         # Keep the built-in screen off while a Dell is plugged in and switched on
         manageBuiltin = true;
+        # Told apart by serial, so either can be on any port. One uses a Cable
+        # Matters USB-C to HDMI adapter, as DDC through a UGREEN CM565 jams after
+        # the Mac turns the display back on while the monitor shows another input
         monitors = [
-          # Right monitor, on the built-in HDMI port
           {
             name = "DELL S2721DGF";
             vendor = 4268;
@@ -64,9 +66,6 @@
             action = "disable";
             inherit (lanMouseFollow "right") onAway onBack;
           }
-          # Left monitor, on a Cable Matters USB-C to HDMI adapter, as DDC
-          # through a UGREEN CM565 jams after the Mac turns the display back on
-          # while the monitor shows another input
           {
             name = "DELL S2721DGF";
             vendor = 4268;

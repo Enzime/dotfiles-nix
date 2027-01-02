@@ -31,6 +31,33 @@ self: super: {
         url = "https://github.com/DenaturedEnzime/mac-display-input-follow/commit/69ce9987f1321499d11dd960efaf50dd6e828624.patch";
         hash = "sha256-SpfLfY3lDwl8wbGGOOg1sqoLAiXGL9wRD+mfaSM52Z4=";
       })
+      # Dells showing phi came back on after a sleep, and turning displays on was
+      # retried while they slept
+      (super.fetchpatch {
+        name = "leave-displays-off-through-sleep.patch";
+        url = "https://github.com/DenaturedEnzime/mac-display-input-follow/compare/69ce9987f1321499d11dd960efaf50dd6e828624...ff348dc545b126da7ceaeab372b6811c5e44aefe.diff";
+        hash = "sha256-90zBSWkfCYaic7ocd7NHu1dCL+YqHxFAhf8SR3s8qFE=";
+      })
+      # Unplugged Dells were retried about once a minute until plugged back in
+      (super.fetchpatch {
+        name = "stop-retrying-unplugged-monitors.patch";
+        url = "https://github.com/DenaturedEnzime/mac-display-input-follow/compare/ff348dc545b126da7ceaeab372b6811c5e44aefe...508b4d075bb09d76928defaaef1bdda1ba2861bd.diff";
+        hash = "sha256-p+dSm/B/i4bdCoGPlEhbbKdsC1D1baS4d/VpsDslBw4=";
+      })
+      # Turns the built-in screen on within seconds of both Dells being switched
+      # off, and off sooner after one is switched on
+      (super.fetchpatch {
+        name = "react-faster-to-switched-off-monitors.patch";
+        url = "https://github.com/DenaturedEnzime/mac-display-input-follow/compare/508b4d075bb09d76928defaaef1bdda1ba2861bd...455e703133dff4e4f20988589a681415528de19c.diff";
+        hash = "sha256-JVVsHMOJMpUdLdiVM7sFbaM5DPPGAgicV9RYVpay++U=";
+      })
+      # Dells whose display doesn't come on, whatever macOS says, kept the
+      # built-in screen off
+      (super.fetchpatch {
+        name = "dont-rely-on-displays-that-dont-come-on.patch";
+        url = "https://github.com/DenaturedEnzime/mac-display-input-follow/compare/455e703133dff4e4f20988589a681415528de19c...ec1f4061ebec5f82d5a840958fb064593169bcb3.diff";
+        hash = "sha256-7rxnKSXm0nK0CueXES5QgYmJH1u5x++g/cxKnEUBBZs=";
+      })
     ];
 
     nativeBuildInputs = [ super.swift ];
