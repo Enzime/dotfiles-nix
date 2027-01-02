@@ -201,13 +201,16 @@ def fetch_trunk(repo):
     if not bookmarks or not run(*jj, "git", "remote", "list"):
         return
 
-    # Other remotes can have a bookmark on the same commit, so only those the alias names. It's either
-    # `main@origin`, or jj's default, which looks for a few names on `origin` and `upstream`
-    alias = run(*jj, "config", "get", 'revset-aliases."trunk()"').strip()
+    # Other remotes can have a bookmark on the same commit, so only those the alias names. It either has
+    # `main@origin` in it, or is jj's default, which looks for a few names on `origin` and `upstream`
+    alias = run(*jj, "config", "get", 'revset-aliases."trunk()"')
+    # Each match is a whole string or symbol, so that `main@origin` isn't found inside `old-main@origin`
+    part = r"""("[^"]*"|'[^']*'|[\w.+*/-]+)"""
+    symbols = [(name.strip("\"'"), at.strip("\"'")) for name, at in re.findall(f"{part}(?:@{part})?", alias)]
     branches = []
     for bookmark in json.loads(bookmarks):
         name, remote = bookmark["name"], bookmark["remote"]
-        if alias.replace('"', "") == f"{name}@{remote}" or f'(exact:"{name}", exact:"{remote}")' in alias:
+        if (name, remote) in symbols or f'(exact:"{name}", exact:"{remote}")' in alias:
             branches.append((name, remote))
     if not branches:
         raise FetchError("it's unclear which branch its trunk() is")
