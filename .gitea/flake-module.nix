@@ -1,6 +1,44 @@
 {
   perSystem =
-    { pkgs, ... }:
+    { lib, pkgs, ... }:
+    let
+      # By lines, Git can drop a node that's still needed when both add one at the same spot. So
+      # merge each of our inputs together with all of its own, and name their nodes like Nix does.
+      mergeFlakeLock = pkgs.writeShellApplication {
+        name = "merge-flake-lock";
+        runtimeInputs = builtins.attrValues { inherit (pkgs) git jq; };
+        text = ''
+          base=$1 main=$2 staging=$3
+          if merged=$(jq -s -S --indent 2 '
+            def expand($nodes):
+              . as $key | $nodes[$key] // error("flake.lock has no node \($key)")
+              | .inputs[]? |= if type == "string" then expand($nodes | del(.[$key])) else . end;
+            def write($name; $node):
+              .nodes as $nodes
+              | first($name, "\($name)_\(range(2; infinite))" | select($nodes[.] | not)) as $key
+              | .nodes[$key] = $node
+              | reduce ($node.inputs // {} | to_entries | sort_by(.key)[] | select(.value | type == "object")) as $input (.;
+                  write($input.key; $input.value) | .nodes[$key].inputs[$input.key] = .key)
+              | .key = $key;
+
+            # jq skips empty files
+            if map(.version) != [7, 7, 7] then error("expected three locks of version 7") else . end
+            | map(.nodes as $nodes | .root | expand($nodes)) as [$base, $main, $staging]
+            # If both changed an input main wins, as update-flake-inputs bumps it again
+            | reduce ($base.inputs + $staging.inputs | keys[]) as $name ($main;
+                if .inputs[$name] == $base.inputs[$name] then .inputs[$name] = $staging.inputs[$name] else . end)
+            | del(.inputs[] | nulls) as $root
+            | {} | write("root"; $root) | { nodes, root: "root", version: 7 }
+          ' "$base" "$main" "$staging"); then
+            echo "$merged" > "$main"
+          else
+            # One of them was broken already, so leave it to the PR for conflicts
+            git merge-file "$main" "$base" "$staging" || true
+            exit 1
+          fi
+        '';
+      };
+    in
     {
       packages.gitea-squash-next = pkgs.writeShellApplication {
         name = "gitea-squash-next";
@@ -28,9 +66,8 @@
             base=$(grep -m1 -Fxf <(git log --format=%T "$base..origin/main") \
               <(git log --topo-order --ancestry-path --format=%T "$base..$staging") || echo "$base")
 
-            # If both changed an input keep main's, as update-flake-inputs bumps it again
-            git config merge.main.driver "git merge-file --ours %A %O %B"
-            echo "flake.lock merge=main" > .git/info/attributes
+            git config merge.flake-lock.driver "${lib.getExe mergeFlakeLock} %O %A %B"
+            echo "flake.lock merge=flake-lock" > .git/info/attributes
 
             tree=$(git merge-tree --write-tree --merge-base="$base" origin/main origin/next-staging) || {
               [ $? -eq 1 ] # Anything else isn't a conflict
