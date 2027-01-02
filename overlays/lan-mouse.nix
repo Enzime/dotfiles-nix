@@ -19,19 +19,8 @@ self: super: {
         })
         (super.fetchpatch {
           name = "wlroots-report-emulation-disabled-while-there-are-no-outputs.patch";
-          url = "https://github.com/Enzime/lan-mouse/commit/3d3471dff0f01155a5258f27ee928cea172e8580.patch";
-          hash = "sha256-gYIu6uBmrYoQSoMXDohokjV36y1+MTT9OBvONGUOj78=";
-        })
-        # Scrolling from macOS comes out inverted on the other computer
-        (super.fetchpatch {
-          name = "macos-correct-scroll-direction-for-remote-clients.patch";
-          url = "https://github.com/feschber/lan-mouse/commit/fb7a77a2a78d4eb3fc21a991c66c85aea561679f.patch";
-          hash = "sha256-RNqVaXLBWsUawi/oMs6KAhIbfUAHxVvqWYiEnLu5yl8=";
-        })
-        (super.fetchpatch {
-          name = "macos-respect-natural-scrolling.patch";
-          url = "https://github.com/feschber/lan-mouse/commit/cf22560fad2eda18b7a3cba4d4e4e3be8cf83fe0.patch";
-          hash = "sha256-GSEFf0PBAvU2PgwO0vJ0hOy9AAi8Q8pN/KBr3ppbAnw=";
+          url = "https://github.com/DenaturedEnzime/lan-mouse/commit/35cf797d108cc54a59c289e7f38213d271a459ff.patch";
+          hash = "sha256-krmYyQJoAU490lIF1Ze296dcVdSR3i529UGwfPU42dw=";
         })
         # Lan Mouse only ever grows its display bounds, so once a display turns off
         # the edge facing phi can be out of the cursor's reach
@@ -51,8 +40,8 @@ self: super: {
         })
         (super.fetchpatch {
           name = "keep-cursor-without-visible-display.patch";
-          url = "https://github.com/Enzime/lan-mouse/commit/1fd2112f203cfa824c038eda37d7923a63eaee56.patch";
-          hash = "sha256-Up0Bisc2xjSKDq4kTCrOEukltrs0VF6nR8f7BzoKAwE=";
+          url = "https://github.com/DenaturedEnzime/lan-mouse/commit/04519e14bab1d2bedb392f4a2c6bbb38f8d2fbd3.patch";
+          hash = "sha256-Pe5fdNMPr34Ct7LI4Zvwszpkk3lf2Rh/exyHgUjZD+o=";
         })
       ];
     in
@@ -62,7 +51,7 @@ self: super: {
       cargoDeps = super.rustPlatform.fetchCargoVendor {
         inherit (old) src;
         inherit patches;
-        hash = "sha256-iJzKIDjWbWU/1QJxXm2jHf7miB6iekesgSmgztOoLQ0=";
+        hash = "sha256-c6+RbS9NitgOL6aJnWQRkZL3YoKp31Abs4ElB1SpSco=";
       };
       # The xkbcommon crate is only used on Linux
       buildInputs =

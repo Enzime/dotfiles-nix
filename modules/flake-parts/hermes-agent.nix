@@ -11,8 +11,8 @@
           owner = "NousResearch";
           repo = "hermes-official-plugins";
           # The revision in Hermes's list of reviewed plugins
-          rev = "f8af18119e300bcc4bc6afaa49058ece21fc52d2";
-          hash = "sha256-V6LdAeAgj6EB5lCLenZ4pzUrlJnXBUJDvNTmzm4h33w=";
+          rev = "1e834f0eec1106d19354d5f58a0e564854ecd73f";
+          hash = "sha256-TqLkx5FvMDlC4n/n30luej5JFwS/xs7Fidxq5JI5f4Q=";
         };
       in
       {
@@ -64,8 +64,8 @@
                 })
                 (prev.fetchpatch {
                   name = "approval-shows-everything.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/5374cd1b280e6b5937b950666f7bf693bdd9701e.patch";
-                  hash = "sha256-4WEhgLv94Fq2wMLQBeAPgp1NDLBCknP+eR7h46TTjzg=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/156ab390dd5973929eb757911b883243f867be90.patch";
+                  hash = "sha256-HANDkbSZZmaSo3N8ebBAMJ71Z600Q9d5s/7AbyC12Vo=";
                 })
                 (prev.fetchpatch {
                   name = "matrix-code-as-written.patch";
@@ -86,8 +86,8 @@
                 # https://github.com/NousResearch/hermes-agent/issues/175255
                 (prev.fetchpatch {
                   name = "matrix-app-session-links.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/e71ffb3474798eb94116d3db7d8031b410707b2b.patch";
-                  hash = "sha256-AAJFza9SeSARLF26Mei1+70Wq5oUCUl1WAR5U0QDFcU=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/c513d6f72f06b082dee6cba2f8af472d45b9790f.patch";
+                  hash = "sha256-2z+AnHjVCZHkVDJ4koyuih+RRZM6podpqLph/c3prD8=";
                 })
                 # https://github.com/NousResearch/hermes-agent/pull/174232
                 (prev.fetchpatch {
@@ -101,15 +101,15 @@
                 })
                 (prev.fetchpatch {
                   name = "cron-assistant-note.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a5dd0527dfcedc0f85a7a9f45ed7effaa6f47e12.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/343625cbafecab72fef20373aaa8ee39ec81b156.patch";
                   excludes = [ "tests/*" ];
-                  hash = "sha256-MYw+6Plz5ukyEyaX3AjulJ3AGauxQsAA4EWq7wcZOag=";
+                  hash = "sha256-qVgvvUl+w2dSx/veTvEfwDbzgkTZon+NRoey5SwJ/pk=";
                 })
                 (prev.fetchpatch {
                   name = "cron-assistant-order.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a477e632ce65860461aab8383fcba084621f9ad4.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/c44b2876a58fc10175287246148f45f48a9169e8.patch";
                   excludes = [ "tests/*" ];
-                  hash = "sha256-YQtTrki16JF6hlGYxUEaJAl5fznQ6tLzyahoy/5C/3o=";
+                  hash = "sha256-andYimhNJWD1lorVtJJ5QI78Ckwta0S4KgGPvZohO/Y=";
                 })
               ];
 

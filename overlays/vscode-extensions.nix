@@ -6,7 +6,9 @@ let
     getAttrFromPath
     getVersion
     hasAttrByPath
+    hasInfix
     recursiveUpdate
+    replaceStrings
     splitString
     ;
   inherit (super.vscode-utils) extensionsFromVscodeMarketplace;
@@ -69,6 +71,20 @@ in
                   --replace "wget --no-proxy" "wget --no-proxy --no-continue"
               '';
             });
+
+        # REMOVEME when Nixpkgs fixes this, as the assert then fails
+        #
+        # `package.json` isn't minified since 2026.14.0, so `pythonUseFixed` doesn't
+        # find the default it replaces with Nix's Python
+        ms-python.python = super.vscode-extensions.ms-python.python.overrideAttrs (old: {
+          postPatch =
+            let
+              minified = ''--replace-fail "\"default\":\"python\""'';
+              formatted = ''--replace-fail "\"default\": \"python\""'';
+            in
+            assert hasInfix minified old.postPatch;
+            replaceStrings [ minified ] [ formatted ] old.postPatch;
+        });
       })
       (fromMarketplaceRefs [
         {
