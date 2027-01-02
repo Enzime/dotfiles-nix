@@ -138,11 +138,13 @@
         }
       ];
 
-      programs.mas.packages.Amphetamine = 937984704;
+      environment.systemPackages = [ pkgs.amphetamine ];
 
       launchd.user.agents.amphetamine = {
-        command = ''"/Applications/Amphetamine.app/Contents/MacOS/Amphetamine"'';
+        command = ''"/Applications/Nix Apps/Amphetamine.app/Contents/MacOS/Amphetamine"'';
         serviceConfig.RunAtLoad = true;
+        # Its path stays the same, so without this an update would only run after a login
+        serviceConfig.EnvironmentVariables.AMPHETAMINE_PACKAGE = "${pkgs.amphetamine}";
       };
 
       # Not `system.defaults`, as Amphetamine has to be stopped meanwhile
