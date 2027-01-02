@@ -113,13 +113,6 @@
                 })
               ];
 
-              # REMOVEME when `llm-agents` or Hermes allows httptools 0.9
-              #
-              # It only updates llhttp, and Nixpkgs' uvicorn already uses it
-              pythonRelaxDeps =
-                assert !builtins.elem "httptools" old.pythonRelaxDeps;
-                old.pythonRelaxDeps ++ [ "httptools" ];
-
               # REMOVEME when Nixpkgs updates Modal to 1.7, as the patch then stops applying
               optional-dependencies = old.optional-dependencies // {
                 modal = map (
@@ -137,15 +130,6 @@
                   })
                 ) old.optional-dependencies.modal;
               };
-
-              # REMOVEME when `llm-agents` fixes the `pname` and Hermes its version, which
-              # is still 1.0.6 in `pyproject.toml`. The hook fails once it matches.
-              pname =
-                assert old.pname == "hermes-agent-unwrapped";
-                "hermes-agent";
-              nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [
-                hermes-agent.unwrapped.python.pkgs.pyprojectVersionPatchHook
-              ];
 
               postInstall = old.postInstall + ''
                 chmod -R u+w $out/share/hermes/{locales,plugins}
