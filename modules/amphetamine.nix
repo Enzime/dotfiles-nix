@@ -19,8 +19,19 @@
           {
             Name = "Home";
             Enabled = true;
-            # Wi-Fi network, whose name is added as `SSID` when importing
-            TypeIDs = [ "2" ];
+            # Wi-Fi network, whose name is added as `SSID` when importing, and power
+            # adapter. Both have to match
+            TypeIDs = [
+              "2"
+              "8"
+            ];
+            # "Only when power adapter is connected", which ignores the other five
+            RequireAC = "1";
+            RequireNoAC = "0";
+            ActivateOnAC = "0";
+            ActivateOnNoAC = "0";
+            AndOr = "0";
+            BatteryThreshold = "0.000000";
             AllowSysSleepOnClsdDisp = false;
             # Any `AllowScreenSaver` allows the screen saver, even `false`. Without it
             # these do nothing, but Amphetamine adds them when it starts, so without
