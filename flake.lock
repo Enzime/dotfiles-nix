@@ -519,11 +519,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798691290,
-        "narHash": "sha256-Aoulcagq0ZOVfjPVrIlVEYcie7n2PihW5BZRX6Joyp8=",
+        "lastModified": 1798778762,
+        "narHash": "sha256-mmGFB53STzEfZ8YbUtH1vHpwWpyAAr7EYJaPfqibbO0=",
         "owner": "nix-community",
         "repo": "nixpkgs-terraform-providers-bin",
-        "rev": "587e675388907a901da15bb5b7210d239dbfafca",
+        "rev": "5a269abea72b4d76ca25d352be58d458229b7939",
         "type": "github"
       },
       "original": {
