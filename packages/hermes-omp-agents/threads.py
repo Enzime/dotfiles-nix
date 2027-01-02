@@ -179,6 +179,14 @@ def arriving(session_key):
     return any(now - failing.get((room, thread), now) < PATIENCE for room, thread, _ in unsaved(session_key))
 
 
+def locate(session_key):
+    """The room and thread of a session in Matrix, whether or not Hermes has it"""
+    if ":matrix:" not in session_key:
+        return None
+    room, _, thread = session_key.split(":", 4)[4].partition(":$")
+    return room, thread and f"${thread}"
+
+
 def unanswered(session_key):
     """The room, thread and user of a session Hermes can't be woken in, as nobody has written there from Matrix yet"""
     authority = _turn_authority()

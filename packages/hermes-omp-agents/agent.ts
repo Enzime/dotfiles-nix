@@ -2,6 +2,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import type { AssistantMessage } from "@oh-my-pi/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 
 // How long it has to be idle before it closes its tab, to free the memory. `__init__.py` opens it again for a message
@@ -23,34 +24,63 @@ function findAgent(session?: string) {
 	return found.find(dir => dir === process.env.OMP_AGENT_DIR) ?? found[0];
 }
 
+const textOf = (reply: AssistantMessage) => reply.content.flatMap(part => (part.type === "text" ? [part.text] : [])).join("\n");
+// Not if omp has it given again or continued, or if it's only said before a command
+const isFinished = (reply: AssistantMessage) =>
+	!!textOf(reply) &&
+	reply.stopReason === "stop" &&
+	reply.stopDetails?.type !== "pause_turn" &&
+	!reply.content.some(part => part.type === "toolCall");
+
 export default function (pi: ExtensionAPI) {
 	// While I'm the one talking to it, in its tab, Hermes only needs to know what was said
 	let takenOver = false;
+	// Whether the reply being written is for me, as I can start typing meanwhile
+	let isPrivate = false;
 	let report: NodeJS.Timeout | undefined;
 	let lastSaid = 0;
+	// When the last reply it gave began, and whether anything has been said about that one
+	let lastReply = 0;
+	let passedOn = true;
 	let closing = false;
 
 	// Its subagents load this too, and so could an omp that isn't one of Hermes's agents
 	const isAgent = (ctx: ExtensionContext) => ctx.agent.kind === "main" && !!process.env.OMP_AGENT_DIR;
 
+	const inDir = (file: string) => path.join(process.env.OMP_AGENT_DIR!, file);
 	// Renamed into place so that nothing reads half a file
 	const put = (file: string, text: string) => {
-		const dir = process.env.OMP_AGENT_DIR!;
-		fs.writeFileSync(path.join(dir, "omp.draft"), text);
-		fs.renameSync(path.join(dir, "omp.draft"), path.join(dir, file));
+		fs.writeFileSync(inDir("omp.draft"), text);
+		fs.renameSync(inDir("omp.draft"), inDir(file));
 	};
 	const status = (state: string) => {
 		idleSince = Date.now();
 		put("status.json", JSON.stringify({ pid: process.pid, state, takenOver }));
 	};
 	// `.typed` and `.reply` go straight to its Matrix thread, anything else to Hermes
-	const say = (text: string, kind = "") => {
+	const nextFile = (kind: string) => {
 		lastSaid = Math.max(Date.now(), lastSaid + 1);
-		put(`outbox/${lastSaid}${kind}`, text);
+		return `outbox/${lastSaid}${kind}`;
+	};
+	const say = (text: string, kind = "") => put(nextFile(kind), text);
+
+	// A reply that the next one may add to. It's in a file so that Hermes can send it if omp stops
+	const hold = (text: string) => {
+		const file = isPrivate ? "held.reply" : "held";
+		const earlier = fs.existsSync(inDir(file)) ? `${fs.readFileSync(inDir(file), "utf8")}\n\n---\n\n` : "";
+		put(file, earlier + text);
+	};
+	const sendHeld = () => {
+		for (const file of ["held", "held.reply"].filter(file => fs.existsSync(inDir(file)))) {
+			fs.renameSync(inDir(file), inDir(nextFile(path.extname(file))));
+			passedOn = true;
+		}
 	};
 	const saveSession = (_event: unknown, ctx: ExtensionContext) => {
 		const session = ctx.sessionManager.getSessionFile();
 		if (isAgent(ctx) && session) put("session", session);
+		// omp doesn't say that a run ended if its session is changed meanwhile
+		if (isAgent(ctx)) sendHeld();
 	};
 	const inUse = (dir: string, ctx: ExtensionContext) =>
 		// A subagent's background job isn't in the main session's list
@@ -85,6 +115,8 @@ export default function (pi: ExtensionAPI) {
 		if (await holdsService(dir, ctx)) idleSince = Date.now();
 		// Something may have happened meanwhile
 		else if (!closing && !inUse(dir, ctx) && Date.now() - idleSince >= IDLE) {
+			// Its timer may still have time left if the Mac slept
+			sendHeld();
 			fs.rmSync(path.join(dir, "status.json"), { force: true });
 			// From here on, messages stay in the inbox for the omp that's opened next
 			closing = true;
@@ -115,7 +147,8 @@ export default function (pi: ExtensionAPI) {
 
 		if (process.env.TERN_PANE) ctx.setInterval(() => closeIfIdle(dir, ctx), 60_000);
 		ctx.setInterval(() => {
-			if (closing) return;
+			// Or the answer to what I typed could go to Hermes
+			if (closing || (takenOver && !ctx.isIdle())) return;
 			for (const name of fs.readdirSync(path.join(dir, "inbox")).sort()) {
 				const file = path.join(dir, "inbox", name);
 				if (name.startsWith(".") || !fs.lstatSync(file).isFile()) continue;
@@ -148,20 +181,41 @@ export default function (pi: ExtensionAPI) {
 		status("working");
 	});
 
+	pi.on("turn_start", () => {
+		isPrivate = takenOver;
+	});
+
+	// Every time, as omp can go on by itself, such as with a reminder of its todos or a message that came meanwhile
+	pi.on("turn_end", ({ message }, ctx) => {
+		if (isAgent(ctx) && message.role === "assistant" && isFinished(message)) hold(textOf(message));
+	});
+
 	pi.on("agent_end", (event, ctx) => {
 		idleSince = Date.now();
 		if (!isAgent(ctx) || (event.willContinue && !event.awaitingAsyncWork)) return;
 		status("idle");
 
 		const reply = event.messages.findLast(message => message.role === "assistant");
-		if (reply?.role !== "assistant" || reply.stopReason === "aborted") return;
-		const text = reply.content.flatMap(part => (part.type === "text" ? [part.text] : [])).join("\n");
-		const kind = takenOver ? ".reply" : "";
-		const send = () => say(text || reply.errorMessage || "(It finished without a reply.)", kind);
+		if (reply?.role !== "assistant" || reply.stopReason === "aborted") {
+			sendHeld();
+			return;
+		}
+		// The same one ends twice if nothing makes it go on after all
+		if (reply.timestamp !== lastReply) {
+			lastReply = reply.timestamp;
+			passedOn = false;
+			const rest = !isFinished(reply) && (textOf(reply) || reply.errorMessage);
+			if (rest) hold(rest);
+		}
+		const finish = () => {
+			sendHeld();
+			if (!passedOn) say("(It finished without a reply.)", isPrivate ? ".reply" : "");
+			passedOn = true;
+		};
 
 		// Background work normally wakes it again, so this only matters if that takes long
-		if (event.awaitingAsyncWork) report = ctx.setTimeout(send, 10 * 60_000);
-		else send();
+		if (event.awaitingAsyncWork) report = ctx.setTimeout(finish, 10 * 60_000);
+		else finish();
 	});
 
 	pi.on("tool_call", event => {
