@@ -69,27 +69,19 @@
         "url": "https://git.clan.lol/clan/clan-core"
       }
     },
-    "clan-site-framework": {
-      "inputs": {
-        "nixpkgs": [
-          "clan-core",
-          "nixpkgs"
-        ]
-      },
+    "crane": {
       "locked": {
-        "dir": "framework",
-        "lastModified": 1798405076,
-        "narHash": "sha256-N2vKcFPA3JA7I/9h7aHabM4HrPWajwIO/ucN29/iAlo=",
-        "ref": "refs/heads/main",
-        "rev": "8d03a3f5ff87287fa425efcb52c1038d60c94158",
-        "revCount": 329,
-        "type": "git",
-        "url": "https://git.clan.lol/clan/clan-site"
+        "lastModified": 1787326676,
+        "narHash": "sha256-lWhBbBvC05/xwivKBBiM2YNizpmgqCgyOIzomvRuwxs=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "692f7e9ef2ece8125b466f66f2af532b3edaed0d",
+        "type": "github"
       },
       "original": {
-        "dir": "framework",
-        "type": "git",
-        "url": "https://git.clan.lol/clan/clan-site"
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
       }
     },
     "data-mesher": {
@@ -532,6 +524,29 @@
         "type": "github"
       }
     },
+    "phonetpm": {
+      "inputs": {
+        "crane": "crane",
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "rust-overlay": []
+      },
+      "locked": {
+        "lastModified": 1798786333,
+        "narHash": "sha256-F6GcyyxpQpZM9cQFM0cJQ1EHL3LdXpfzSzeVylXjJE0=",
+        "owner": "Enzime",
+        "repo": "phonetpm",
+        "rev": "87de680b8a25d5cf54009e7ef04308a4832e94a8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Enzime",
+        "ref": "ios",
+        "repo": "phonetpm",
+        "type": "github"
+      }
+    },
     "preservation": {
       "locked": {
         "lastModified": 1792953443,
@@ -566,6 +581,7 @@
         "nixpkgs": "nixpkgs",
         "nixpkgs-anki": "nixpkgs-anki",
         "nixpkgs-terraform-providers-bin": "nixpkgs-terraform-providers-bin",
+        "phonetpm": "phonetpm",
         "preservation": "preservation",
         "systems": "systems",
         "terranix": "terranix",
