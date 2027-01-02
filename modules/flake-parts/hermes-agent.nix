@@ -11,8 +11,8 @@
           owner = "NousResearch";
           repo = "hermes-official-plugins";
           # The revision in Hermes's list of reviewed plugins
-          rev = "1e834f0eec1106d19354d5f58a0e564854ecd73f";
-          hash = "sha256-TqLkx5FvMDlC4n/n30luej5JFwS/xs7Fidxq5JI5f4Q=";
+          rev = "8fc7b928c80c1401b52ff7b0228e80e0437b05c0";
+          hash = "sha256-khIS8y05MWulpusRXvIunYEIbAInSkF5N0oOixV0IBk=";
         };
       in
       {
@@ -22,8 +22,8 @@
               patches = (old.patches or [ ]) ++ [
                 (prev.fetchpatch {
                   name = "matrix-verified-devices.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/38f296acb955320182894e07311dd94637097353.patch";
-                  hash = "sha256-g70Lr2MV72Q6Lp/DXneZn5eeuWso/00LCaS1OZvud48=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/8f24451e10e0f2e2a417189192cee42f0cec55fe.patch";
+                  hash = "sha256-45hlA20aoarloxMH3n7oabR9XHiq/Jbp3xkDiNecXz8=";
                 })
                 (prev.fetchpatch {
                   name = "matrix-typed-approvals.patch";
@@ -32,8 +32,8 @@
                 })
                 (prev.fetchpatch {
                   name = "matrix-pinned-identities.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/17eb767f6043d8b1d3240ab5423b69645283fdec.patch";
-                  hash = "sha256-g0Oub9ppIUclyOe7H7jbJvq7VpG1YfgyP1E9lk/+BZQ=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/ab3c32c9191913994d1145e7697536db5daf19fe.patch";
+                  hash = "sha256-k66RrDDP8MWiGGJRv3GAYpi55XUx/AYk7ej3s2lEu/4=";
                 })
                 (prev.fetchpatch {
                   name = "matrix-dollars.patch";
@@ -54,33 +54,33 @@
                 # https://github.com/NousResearch/hermes-agent/pull/176887
                 (prev.fetchpatch {
                   name = "kanban-comment-wakes.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a94ddab43ab5cf45f91519fb279c2cee5048a90e.patch";
-                  hash = "sha256-Ni/P2gfbij9NxIRqYrAqdHceYIvtV72nmrrqKYQO5vQ=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/e1b5bbcaf40036ba1dad3ca4665d0b558d4e21a5.patch";
+                  hash = "sha256-/CX8lmOoKGokXxHbV4NaDyKfRLAgmXk9ohmMhRzDhWI=";
                 })
                 (prev.fetchpatch {
                   name = "approval-explanation.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/884752b55633ce8288c9ee2104a96759683e94c9.patch";
-                  hash = "sha256-Rt1cJ/lAP4hjkr+N9TSy+XBdlioWrW3uDgnJGqu6WuE=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/b4408d1093703a1d037d5f3981a9cbf979c0756a.patch";
+                  hash = "sha256-yWhx2NJNMBb3S102PxghHzLxBwHRJAOva4we+GH3/yw=";
                 })
                 (prev.fetchpatch {
                   name = "approval-shows-everything.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/156ab390dd5973929eb757911b883243f867be90.patch";
-                  hash = "sha256-HANDkbSZZmaSo3N8ebBAMJ71Z600Q9d5s/7AbyC12Vo=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/7f659a89a426c8fc51594da40ce537022d0be983.patch";
+                  hash = "sha256-N5raaMRV5wQzhIbnlEcvYy/ZJYK9nLKlYH/lsrCs4/s=";
                 })
                 (prev.fetchpatch {
                   name = "matrix-code-as-written.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a44cb6729a25cff5b1473cd9d7bb4287a80a604a.patch";
-                  hash = "sha256-lMSiDBBhMX4/BPuBx7qaqcB9w+PIRB2AJ1oF9mXHpms=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/d988e341af87bc037c74cf5c13c53fcda313284c.patch";
+                  hash = "sha256-80W2bVJu60yvh96NXbA2rF+OqzTWllZbJ+jG52FjV14=";
                 })
                 (prev.fetchpatch {
                   name = "approval-typed-fences.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/a52dad54d9b03ed346c3ba9e53c6e517bee7986b.patch";
-                  hash = "sha256-BDTF5Sl461pboMvi/w+CCJeG7sLatk8zOM6SZSKnAFg=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/665e0a03ad04a5567e5f1f6553647364a8d27039.patch";
+                  hash = "sha256-z4iI+z4CpJmYtqvpY5Sp0jxQSYlXIr/6GqRaSSWMc30=";
                 })
                 (prev.fetchpatch {
                   name = "matrix-session-links.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/45d8ddf436e8f105428c3acc8edd4e2f5918f01f.patch";
-                  hash = "sha256-xCQkbM/O0L1AXlxn45QQODsrgkh2Tz7Xt4S8eiWKbuY=";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/e0ee187ee2a6c41406e18c283f773d5a867189cd.patch";
+                  hash = "sha256-4UwohYgt/sBiqlVoA1D9pU9+S5K8z1b2usqoCDNTGig=";
                 })
                 # REMOVEME when the iOS app supports `@session` links
                 # https://github.com/NousResearch/hermes-agent/issues/175255
@@ -92,18 +92,18 @@
                 # https://github.com/NousResearch/hermes-agent/pull/174232
                 (prev.fetchpatch {
                   name = "cron-assistant-role.patch";
-                  url = "https://github.com/NousResearch/hermes-agent/commit/227fcd64414325133a971f46589d8fcd08013463.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/f0fb3ee047f7e2a54f7de31acedd7c342462aaa1.patch";
                   excludes = [
                     "apps/*"
                     "tests/*"
                   ];
-                  hash = "sha256-QmpvXYxmjhAfIkXT7xrp563/ZGh32CS6hNBtbU3nTgA=";
+                  hash = "sha256-mHxnh6S47FxY+E4J4UxMSxWaIwtUysnUS0EjN86NFa0=";
                 })
                 (prev.fetchpatch {
                   name = "cron-assistant-note.patch";
-                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/343625cbafecab72fef20373aaa8ee39ec81b156.patch";
+                  url = "https://github.com/DenaturedEnzime/hermes-agent/commit/c2ce48d91aad7e984b05fe68e47dc74d84dc09d2.patch";
                   excludes = [ "tests/*" ];
-                  hash = "sha256-qVgvvUl+w2dSx/veTvEfwDbzgkTZon+NRoey5SwJ/pk=";
+                  hash = "sha256-KKdviiR7x+iTFg4a6tTwe7pw1O9alT1o2vIvjjc+1HM=";
                 })
                 (prev.fetchpatch {
                   name = "cron-assistant-order.patch";
@@ -112,13 +112,6 @@
                   hash = "sha256-andYimhNJWD1lorVtJJ5QI78Ckwta0S4KgGPvZohO/Y=";
                 })
               ];
-
-              # REMOVEME when `llm-agents` or Hermes allows httptools 0.9
-              #
-              # It only updates llhttp, and Nixpkgs' uvicorn already uses it
-              pythonRelaxDeps =
-                assert !builtins.elem "httptools" old.pythonRelaxDeps;
-                old.pythonRelaxDeps ++ [ "httptools" ];
 
               # REMOVEME when Nixpkgs updates Modal to 1.7, as the patch then stops applying
               optional-dependencies = old.optional-dependencies // {
@@ -137,15 +130,6 @@
                   })
                 ) old.optional-dependencies.modal;
               };
-
-              # REMOVEME when `llm-agents` fixes the `pname` and Hermes its version, which
-              # is still 1.0.6 in `pyproject.toml`. The hook fails once it matches.
-              pname =
-                assert old.pname == "hermes-agent-unwrapped";
-                "hermes-agent";
-              nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [
-                hermes-agent.unwrapped.python.pkgs.pyprojectVersionPatchHook
-              ];
 
               postInstall = old.postInstall + ''
                 chmod -R u+w $out/share/hermes/{locales,plugins}
